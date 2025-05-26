@@ -1,0 +1,793 @@
+import express from "express";
+import mongoose from "mongoose";
+import cors from "cors";
+import bcrypt from "bcryptjs";
+import jwt from "jsonwebtoken";
+import multer from "multer";
+import path from "path";
+import dotenv from "dotenv";
+import { fileURLToPath } from "url";
+
+dotenv.config();
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+const app = express();
+const PORT = process.env.PORT || 5000;
+const JWT_SECRET = process.env.JWT_SECRET;
+const MONGODB_URI = process.env.MONGODB_URI;
+
+// Middleware
+app.use(cors());
+app.use(express.json());
+app.use("/uploads", express.static(path.join(__dirname, "uploads")));
+
+// File upload configuration
+const storage = multer.diskStorage({
+  destination: (req, file, cb) => {
+    cb(null, "uploads/");
+  },
+  filename: (req, file, cb) => {
+    cb(null, Date.now() + "-" + file.originalname);
+  },
+});
+
+const upload = multer({ storage });
+
+// MongoDB connection
+mongoose
+  .connect(MONGODB_URI)
+  .then(() => console.log("Connected to MongoDB"))
+  .catch((err) => console.error("MongoDB connection error:", err));
+
+// Schemas
+const adminSchema = new mongoose.Schema(
+  {
+    email: { type: String, required: true, unique: true },
+    password: { type: String, required: true },
+    name: { type: String, required: true },
+    role: { type: String, default: "admin" },
+  },
+  { timestamps: true }
+);
+
+const officerSchema = new mongoose.Schema(
+  {
+    name: { type: String, required: true },
+    position: { type: String, required: true },
+    image: { type: String },
+    bio: { type: String },
+    type: { type: String, enum: ["bot", "principal"], required: true },
+  },
+  { timestamps: true }
+);
+
+const eventSchema = new mongoose.Schema(
+  {
+    title: { type: String, required: true },
+    description: { type: String, required: true },
+    date: { type: Date, required: true },
+    location: { type: String, required: true },
+    image: { type: String },
+    category: { type: String, required: true },
+    maxAttendees: { type: Number, default: 100 },
+    currentAttendees: { type: Number, default: 0 },
+    status: {
+      type: String,
+      enum: ["upcoming", "ongoing", "completed"],
+      default: "upcoming",
+    },
+    registrationOpen: { type: Boolean, default: true },
+  },
+  { timestamps: true }
+);
+
+const registrationSchema = new mongoose.Schema(
+  {
+    eventId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Event",
+      required: true,
+    },
+    name: { type: String, required: true },
+    email: { type: String, required: true },
+    phone: { type: String, required: true },
+    organization: { type: String },
+    registrationDate: { type: Date, default: Date.now },
+  },
+  { timestamps: true }
+);
+
+const quoteSchema = new mongoose.Schema(
+  {
+    text: { type: String, required: true },
+    author: { type: String, default: "SSC Team" },
+    date: { type: Date, default: Date.now },
+    image: { type: String }, // Add image field for uploaded quote designs
+  },
+  { timestamps: true }
+);
+
+const pastEventSchema = new mongoose.Schema(
+  {
+    title: { type: String, required: true },
+    description: { type: String, required: true },
+    date: { type: Date, required: true },
+    location: { type: String, required: true },
+    images: [{ type: String }],
+    videos: [
+      {
+        title: { type: String },
+        url: { type: String },
+        description: { type: String },
+      },
+    ],
+    activities: [{ type: String }],
+    impact: { type: String },
+    attendees: { type: Number, default: 0 },
+    highlights: [{ type: String }],
+    testimonials: [
+      {
+        name: { type: String },
+        message: { type: String },
+        image: { type: String },
+      },
+    ],
+    category: { type: String, required: true },
+  },
+  { timestamps: true },
+)
+
+const communityMemberSchema = new mongoose.Schema(
+  {
+    firstName: { type: String, required: true },
+    lastName: { type: String, required: true },
+    email: { type: String, required: true, unique: true },
+    phone: { type: String, required: true },
+    age: { type: Number, required: true },
+    occupation: { type: String, required: true },
+    location: { type: String, required: true },
+    interests: [{ type: String }],
+    motivation: { type: String, required: true },
+    howDidYouHear: { type: String, required: true },
+    agreeToTerms: { type: Boolean, required: true },
+    joinedAt: { type: Date, default: Date.now },
+    status: {
+      type: String,
+      enum: ["pending", "approved", "rejected"],
+      default: "pending",
+    },
+  },
+  { timestamps: true }
+);
+
+// Models
+const Admin = mongoose.model("Admin", adminSchema);
+const Officer = mongoose.model("Officer", officerSchema);
+const Event = mongoose.model("Event", eventSchema);
+const Registration = mongoose.model("Registration", registrationSchema);
+const Quote = mongoose.model("Quote", quoteSchema);
+const PastEvent = mongoose.model("PastEvent", pastEventSchema);
+const CommunityMember = mongoose.model(
+  "CommunityMember",
+  communityMemberSchema
+);
+
+// Auth middleware
+const authenticateToken = (req, res, next) => {
+  const authHeader = req.headers["authorization"];
+  const token = authHeader && authHeader.split(" ")[1];
+
+  if (!token) {
+    return res.status(401).json({ message: "Access token required" });
+  }
+
+  jwt.verify(token, JWT_SECRET, (err, user) => {
+    if (err) {
+      return res.status(403).json({ message: "Invalid token" });
+    }
+    req.user = user;
+    next();
+  });
+};
+
+// Routes
+
+// Auth routes
+app.post("/api/auth/register", async (req, res) => {
+  try {
+    const { email, password, name } = req.body;
+
+    const existingAdmin = await Admin.findOne({ email });
+    if (existingAdmin) {
+      return res.status(400).json({ message: "Admin already exists" });
+    }
+
+    const hashedPassword = await bcrypt.hash(password, 10);
+    const admin = new Admin({ email, password: hashedPassword, name });
+    await admin.save();
+
+    const token = jwt.sign({ id: admin._id, email: admin.email }, JWT_SECRET);
+    res.status(201).json({
+      token,
+      admin: { id: admin._id, email: admin.email, name: admin.name },
+    });
+  } catch (error) {
+    res.status(500).json({ message: "Server error", error: error.message });
+  }
+});
+
+app.post("/api/auth/login", async (req, res) => {
+  try {
+    const { email, password } = req.body;
+
+    const admin = await Admin.findOne({ email });
+    if (!admin) {
+      return res.status(400).json({ message: "Invalid credentials" });
+    }
+
+    const isMatch = await bcrypt.compare(password, admin.password);
+    if (!isMatch) {
+      return res.status(400).json({ message: "Invalid credentials" });
+    }
+
+    const token = jwt.sign({ id: admin._id, email: admin.email }, JWT_SECRET);
+    res.json({
+      token,
+      admin: { id: admin._id, email: admin.email, name: admin.name },
+    });
+  } catch (error) {
+    res.status(500).json({ message: "Server error", error: error.message });
+  }
+});
+
+// Officers routes
+app.get("/api/officers", async (req, res) => {
+  try {
+    const { type } = req.query;
+    const filter = type ? { type } : {};
+    const officers = await Officer.find(filter);
+    res.json(officers);
+  } catch (error) {
+    res.status(500).json({ message: "Server error", error: error.message });
+  }
+});
+
+app.post(
+  "/api/officers",
+  authenticateToken,
+  upload.single("image"),
+  async (req, res) => {
+    try {
+      const { name, position, bio, type } = req.body;
+      const image = req.file ? `/uploads/${req.file.filename}` : null;
+
+      const officer = new Officer({ name, position, bio, type, image });
+      await officer.save();
+      res.status(201).json(officer);
+    } catch (error) {
+      res.status(500).json({ message: "Server error", error: error.message });
+    }
+  }
+);
+
+app.put(
+  "/api/officers/:id",
+  authenticateToken,
+  upload.single("image"),
+  async (req, res) => {
+    try {
+      const { name, position, bio, type } = req.body;
+      const updateData = { name, position, bio, type };
+
+      if (req.file) {
+        updateData.image = `/uploads/${req.file.filename}`;
+      }
+
+      const officer = await Officer.findByIdAndUpdate(
+        req.params.id,
+        updateData,
+        { new: true }
+      );
+      res.json(officer);
+    } catch (error) {
+      res.status(500).json({ message: "Server error", error: error.message });
+    }
+  }
+);
+
+app.delete("/api/officers/:id", authenticateToken, async (req, res) => {
+  try {
+    await Officer.findByIdAndDelete(req.params.id);
+    res.json({ message: "Officer deleted successfully" });
+  } catch (error) {
+    res.status(500).json({ message: "Server error", error: error.message });
+  }
+});
+
+// Events routes
+app.get("/api/events", async (req, res) => {
+  try {
+    const { status } = req.query
+    const filter = status ? { status } : {}
+    const events = await Event.find(filter).sort({ date: 1 })
+    res.json(events)
+  } catch (error) {
+    res.status(500).json({ message: "Server error", error: error.message })
+  }
+})
+
+app.get("/api/events/upcoming", async (req, res) => {
+  try {
+    const events = await Event.find({
+      status: "upcoming",
+      date: { $gte: new Date() },
+    }).sort({ date: 1 })
+    res.json(events)
+  } catch (error) {
+    res.status(500).json({ message: "Server error", error: error.message })
+  }
+})
+
+app.post("/api/events", authenticateToken, upload.single("image"), async (req, res) => {
+  try {
+    const { title, description, date, location, category, maxAttendees, registrationOpen } = req.body
+    const image = req.file ? `/uploads/${req.file.filename}` : null
+
+    const event = new Event({
+      title,
+      description,
+      date,
+      location,
+      category,
+      maxAttendees,
+      image,
+      registrationOpen: registrationOpen !== "false",
+    })
+    await event.save()
+    res.status(201).json(event)
+  } catch (error) {
+    res.status(500).json({ message: "Server error", error: error.message })
+  }
+})
+
+app.put("/api/events/:id", authenticateToken, upload.single("image"), async (req, res) => {
+  try {
+    const { title, description, date, location, category, maxAttendees, status, registrationOpen } = req.body
+    const updateData = { title, description, date, location, category, maxAttendees, status, registrationOpen }
+
+    if (req.file) {
+      updateData.image = `/uploads/${req.file.filename}`
+    }
+
+    const event = await Event.findByIdAndUpdate(req.params.id, updateData, { new: true })
+    res.json(event)
+  } catch (error) {
+    res.status(500).json({ message: "Server error", error: error.message })
+  }
+})
+
+app.delete("/api/events/:id", authenticateToken, async (req, res) => {
+  try {
+    await Event.findByIdAndDelete(req.params.id)
+    await Registration.deleteMany({ eventId: req.params.id })
+    res.json({ message: "Event deleted successfully" })
+  } catch (error) {
+    res.status(500).json({ message: "Server error", error: error.message })
+  }
+})
+
+// Event registration routes
+// Event registration routes
+app.post("/api/events/:id/register", async (req, res) => {
+  try {
+    const { name, email, phone, organization } = req.body
+    const eventId = req.params.id
+
+    const event = await Event.findById(eventId)
+    if (!event) {
+      return res.status(404).json({ message: "Event not found" })
+    }
+
+    if (!event.registrationOpen) {
+      return res.status(400).json({ message: "Registration is closed for this event" })
+    }
+
+    if (event.currentAttendees >= event.maxAttendees) {
+      return res.status(400).json({ message: "Event is full" })
+    }
+
+    // Check if user already registered
+    const existingRegistration = await Registration.findOne({ eventId, email })
+    if (existingRegistration) {
+      return res.status(400).json({ message: "You are already registered for this event" })
+    }
+
+    const registration = new Registration({ eventId, name, email, phone, organization })
+    await registration.save()
+
+    await Event.findByIdAndUpdate(eventId, { $inc: { currentAttendees: 1 } })
+
+    res.status(201).json({ message: "Registration successful", registration })
+  } catch (error) {
+    res.status(500).json({ message: "Server error", error: error.message })
+  }
+})
+
+app.get("/api/events/:id/registrations", authenticateToken, async (req, res) => {
+  try {
+    const registrations = await Registration.find({ eventId: req.params.id }).sort({ registrationDate: -1 })
+    res.json(registrations)
+  } catch (error) {
+    res.status(500).json({ message: "Server error", error: error.message })
+  }
+})
+
+app.get("/api/registrations", authenticateToken, async (req, res) => {
+  try {
+    const registrations = await Registration.find()
+      .populate("eventId", "title date location")
+      .sort({ registrationDate: -1 })
+    res.json(registrations)
+  } catch (error) {
+    res.status(500).json({ message: "Server error", error: error.message })
+  }
+})
+
+app.get("/api/events/:id/registrations/export", authenticateToken, async (req, res) => {
+  try {
+    const registrations = await Registration.find({ eventId: req.params.id })
+      .populate("eventId", "title date location")
+      .sort({ registrationDate: -1 })
+
+    const event = await Event.findById(req.params.id)
+
+    // Create CSV content
+    const csvHeader = "Name,Email,Phone,Organization,Registration Date\n"
+    const csvContent = registrations
+      .map(
+        (reg) =>
+          `"${reg.name}","${reg.email}","${reg.phone}","${reg.organization || ""}","${new Date(reg.registrationDate).toLocaleDateString()}"`,
+      )
+      .join("\n")
+
+    const csv = csvHeader + csvContent
+
+    res.setHeader("Content-Type", "text/csv")
+    res.setHeader("Content-Disposition", `attachment; filename="${event.title}-registrations.csv"`)
+    res.send(csv)
+  } catch (error) {
+    res.status(500).json({ message: "Server error", error: error.message })
+  }
+})
+
+// Bulk email endpoint
+app.post("/api/events/:id/send-bulk-email", authenticateToken, async (req, res) => {
+  try {
+    const { subject, message } = req.body
+    const registrations = await Registration.find({ eventId: req.params.id })
+
+    // In a real application, you would integrate with an email service like SendGrid, Mailgun, etc.
+    // For now, we'll just return the email data that would be sent
+    const emailData = {
+      recipients: registrations.map((reg) => reg.email),
+      subject,
+      message,
+      totalRecipients: registrations.length,
+    }
+
+    res.json({
+      message: "Bulk email prepared successfully",
+      emailData,
+      note: "In production, this would send actual emails via email service provider",
+    })
+  } catch (error) {
+    res.status(500).json({ message: "Server error", error: error.message })
+  }
+})
+
+// Quotes routes
+app.get("/api/quotes", async (req, res) => {
+  try {
+    const quotes = await Quote.find().sort({ date: -1 });
+    res.json(quotes);
+  } catch (error) {
+    res.status(500).json({ message: "Server error", error: error.message });
+  }
+});
+
+app.get("/api/quotes/today", async (req, res) => {
+  try {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const tomorrow = new Date(today);
+    tomorrow.setDate(tomorrow.getDate() + 1);
+
+    const quote = await Quote.findOne({
+      date: { $gte: today, $lt: tomorrow },
+    });
+
+    if (!quote) {
+      const latestQuote = await Quote.findOne().sort({ date: -1 });
+      return res.json(latestQuote);
+    }
+
+    res.json(quote);
+  } catch (error) {
+    res.status(500).json({ message: "Server error", error: error.message });
+  }
+});
+
+app.post("/api/quotes", authenticateToken, upload.single("image"), async (req, res) => {
+  try {
+    const { text, author, date } = req.body
+    const image = req.file ? `/uploads/${req.file.filename}` : null
+
+    const quote = new Quote({ text, author, date, image })
+    await quote.save()
+    res.status(201).json(quote)
+  } catch (error) {
+    res.status(500).json({ message: "Server error", error: error.message })
+  }
+})
+
+app.delete("/api/quotes/:id", authenticateToken, async (req, res) => {
+  try {
+    await Quote.findByIdAndDelete(req.params.id);
+    res.json({ message: "Quote deleted successfully" });
+  } catch (error) {
+    res.status(500).json({ message: "Server error", error: error.message });
+  }
+});
+
+app.put("/api/quotes/:id", authenticateToken, upload.single("image"), async (req, res) => {
+  try {
+    const { text, author, date } = req.body
+    const updateData = { text, author, date }
+
+    if (req.file) {
+      updateData.image = `/uploads/${req.file.filename}`
+    }
+
+    const quote = await Quote.findByIdAndUpdate(req.params.id, updateData, { new: true })
+    if (!quote) {
+      return res.status(404).json({ message: "Quote not found" })
+    }
+    res.json(quote)
+  } catch (error) {
+    res.status(500).json({ message: "Server error", error: error.message })
+  }
+})
+
+// Past events routes
+app.get("/api/past-events", async (req, res) => {
+  try {
+    const pastEvents = await PastEvent.find().sort({ date: -1 });
+    res.json(pastEvents);
+  } catch (error) {
+    res.status(500).json({ message: "Server error", error: error.message });
+  }
+});
+
+app.post("/api/past-events", authenticateToken, upload.array("images", 20), async (req, res) => {
+  try {
+    const {
+      title,
+      description,
+      date,
+      location,
+      activities,
+      impact,
+      attendees,
+      highlights,
+      category,
+      videos, // JSON string of video objects
+    } = req.body
+
+    const images = req.files ? req.files.map((file) => `/uploads/${file.filename}`) : []
+    const activitiesArray =
+      typeof activities === "string" ? activities.split(",").map((a) => a.trim()) : activities || []
+    const highlightsArray =
+      typeof highlights === "string" ? highlights.split(",").map((h) => h.trim()) : highlights || []
+    const videosArray = videos ? JSON.parse(videos) : []
+
+    const pastEvent = new PastEvent({
+      title,
+      description,
+      date,
+      location,
+      images,
+      videos: videosArray,
+      activities: activitiesArray,
+      impact,
+      attendees: attendees ? Number.parseInt(attendees) : 0,
+      highlights: highlightsArray,
+      category,
+    })
+    await pastEvent.save()
+    res.status(201).json(pastEvent)
+  } catch (error) {
+    res.status(500).json({ message: "Server error", error: error.message })
+  }
+})
+
+app.put("/api/past-events/:id", authenticateToken, upload.array("images", 20), async (req, res) => {
+  try {
+    const {
+      title,
+      description,
+      date,
+      location,
+      activities,
+      impact,
+      attendees,
+      highlights,
+      category,
+      videos,
+      keepExistingImages,
+    } = req.body
+
+    const updateData = {
+      title,
+      description,
+      date,
+      location,
+      activities: typeof activities === "string" ? activities.split(",").map((a) => a.trim()) : activities || [],
+      impact,
+      attendees: attendees ? Number.parseInt(attendees) : 0,
+      highlights: typeof highlights === "string" ? highlights.split(",").map((h) => h.trim()) : highlights || [],
+      category,
+      videos: videos ? JSON.parse(videos) : [],
+    }
+
+    // Handle images
+    if (req.files && req.files.length > 0) {
+      const newImages = req.files.map((file) => `/uploads/${file.filename}`)
+      if (keepExistingImages === "true") {
+        const existingEvent = await PastEvent.findById(req.params.id)
+        updateData.images = [...(existingEvent.images || []), ...newImages]
+      } else {
+        updateData.images = newImages
+      }
+    }
+
+    const pastEvent = await PastEvent.findByIdAndUpdate(req.params.id, updateData, { new: true })
+    res.json(pastEvent)
+  } catch (error) {
+    res.status(500).json({ message: "Server error", error: error.message })
+  }
+})
+
+app.delete("/api/past-events/:id", authenticateToken, async (req, res) => {
+  try {
+    await PastEvent.findByIdAndDelete(req.params.id);
+    res.json({ message: "Past event deleted successfully" });
+  } catch (error) {
+    res.status(500).json({ message: "Server error", error: error.message });
+  }
+});
+
+// Community member routes
+app.post("/api/community/join", async (req, res) => {
+  try {
+    const {
+      firstName,
+      lastName,
+      email,
+      phone,
+      age,
+      occupation,
+      location,
+      interests,
+      motivation,
+      howDidYouHear,
+      agreeToTerms,
+    } = req.body;
+
+    // Check if member already exists
+    const existingMember = await CommunityMember.findOne({ email });
+    if (existingMember) {
+      return res
+        .status(400)
+        .json({ message: "You are already a member of our community" });
+    }
+
+    const member = new CommunityMember({
+      firstName,
+      lastName,
+      email,
+      phone,
+      age,
+      occupation,
+      location,
+      interests,
+      motivation,
+      howDidYouHear,
+      agreeToTerms,
+    });
+
+    await member.save();
+
+    res.status(201).json({
+      message: "Welcome to the SSC community!",
+      member: {
+        id: member._id,
+        firstName: member.firstName,
+        lastName: member.lastName,
+        email: member.email,
+      },
+      whatsappLink: "https://chat.whatsapp.com/your-group-link-here",
+    });
+  } catch (error) {
+    if (error.code === 11000) {
+      return res
+        .status(400)
+        .json({ message: "You are already a member of our community" });
+    }
+    res.status(500).json({ message: "Server error", error: error.message });
+  }
+});
+
+app.get("/api/community/members", authenticateToken, async (req, res) => {
+  try {
+    const { status, page = 1, limit = 10 } = req.query;
+    const filter = status ? { status } : {};
+
+    const members = await CommunityMember.find(filter)
+      .sort({ createdAt: -1 })
+      .limit(limit * 1)
+      .skip((page - 1) * limit);
+
+    const total = await CommunityMember.countDocuments(filter);
+
+    res.json({
+      members,
+      totalPages: Math.ceil(total / limit),
+      currentPage: page,
+      total,
+    });
+  } catch (error) {
+    res.status(500).json({ message: "Server error", error: error.message });
+  }
+});
+
+app.put(
+  "/api/community/members/:id/status",
+  authenticateToken,
+  async (req, res) => {
+    try {
+      const { status } = req.body;
+      const member = await CommunityMember.findByIdAndUpdate(
+        req.params.id,
+        { status },
+        { new: true }
+      );
+
+      if (!member) {
+        return res.status(404).json({ message: "Member not found" });
+      }
+
+      res.json(member);
+    } catch (error) {
+      res.status(500).json({ message: "Server error", error: error.message });
+    }
+  }
+);
+
+app.delete(
+  "/api/community/members/:id",
+  authenticateToken,
+  async (req, res) => {
+    try {
+      await CommunityMember.findByIdAndDelete(req.params.id);
+      res.json({ message: "Member removed successfully" });
+    } catch (error) {
+      res.status(500).json({ message: "Server error", error: error.message });
+    }
+  }
+);
+
+app.listen(PORT, () => {
+  console.log(`Server running on port ${PORT}`);
+});
