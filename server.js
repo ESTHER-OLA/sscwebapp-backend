@@ -960,10 +960,6 @@ app.delete(
   }
 );
 
-app.listen(PORT, () => {
-  console.log(`Server running on port ${PORT}`);
-});
-
 app.get("/api/admin/dashboard-stats", authenticateToken, async (req, res) => {
   try {
     const admins = await Admin.find().sort({ createdAt: -1 });
@@ -1030,4 +1026,8 @@ app.get("/api/admin/dashboard-stats", authenticateToken, async (req, res) => {
   } catch (error) {
     res.status(500).json({ message: "Server error", error: error.message });
   }
+});
+
+app.listen(PORT, () => {
+  console.log(`Server running on port ${PORT}`);
 });
