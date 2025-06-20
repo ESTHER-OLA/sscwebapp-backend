@@ -150,9 +150,9 @@ const pastEventSchema = new mongoose.Schema(
 
 const communityMemberSchema = new mongoose.Schema(
   {
-    firstName: { type: String, required: true },
-    lastName: { type: String, required: true },
+    name: { type: String, required: true },
     email: { type: String, required: true, unique: true },
+    role: { type: String, default: "admin" },
     phone: { type: String, required: true },
     age: { type: Number, required: true },
     occupation: { type: String, required: true },
@@ -206,7 +206,7 @@ const authenticateToken = (req, res, next) => {
 // Auth routes
 app.post("/api/auth/register", async (req, res) => {
   try {
-    const { email, password, name } = req.body;
+    const { email, password, name, role } = req.body;
 
     const existingAdmin = await Admin.findOne({ email });
     if (existingAdmin) {
@@ -214,7 +214,7 @@ app.post("/api/auth/register", async (req, res) => {
     }
 
     const hashedPassword = await bcrypt.hash(password, 10);
-    const admin = new Admin({ email, password: hashedPassword, name });
+    const admin = new Admin({ email, password: hashedPassword, name, role });
     await admin.save();
 
     const token = jwt.sign({ id: admin._id, email: admin.email }, JWT_SECRET);
