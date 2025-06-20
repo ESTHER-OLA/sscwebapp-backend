@@ -206,7 +206,7 @@ const authenticateToken = (req, res, next) => {
 // Auth routes
 app.post("/api/auth/register", async (req, res) => {
   try {
-    const { email, password, name, role } = req.body;
+    const { email, password, name } = req.body;
 
     const existingAdmin = await Admin.findOne({ email });
     if (existingAdmin) {
@@ -214,7 +214,7 @@ app.post("/api/auth/register", async (req, res) => {
     }
 
     const hashedPassword = await bcrypt.hash(password, 10);
-    const admin = new Admin({ email, password: hashedPassword, name, role });
+    const admin = new Admin({ email, password: hashedPassword, name });
     await admin.save();
 
     const token = jwt.sign({ id: admin._id, email: admin.email }, JWT_SECRET);
