@@ -4,6 +4,15 @@ import cors from "cors";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import multer from "multer";
+import {
+  uploadOfficerBot,
+  uploadOfficerPrincipal,
+  uploadUpcomingEvent,
+  uploadPastEvent,
+  uploadNewQuote,
+  uploadPastQuote,
+  uploadPastEventVideo,
+} from "./utils/cloudinary.js";
 import path from "path";
 import dotenv from "dotenv";
 import { fileURLToPath } from "url";
@@ -22,18 +31,6 @@ const MONGODB_URI = process.env.MONGODB_URI;
 app.use(cors());
 app.use(express.json());
 app.use("/uploads", express.static(path.join(__dirname, "uploads")));
-
-// File upload configuration
-const storage = multer.diskStorage({
-  destination: (req, file, cb) => {
-    cb(null, "uploads/");
-  },
-  filename: (req, file, cb) => {
-    cb(null, Date.now() + "-" + file.originalname);
-  },
-});
-
-const upload = multer({ storage });
 
 // MongoDB connection
 mongoose
@@ -282,33 +279,6 @@ app.post("/api/auth/login", async (req, res) => {
   }
 });
 
-// app.post("/api/auth/login", async (req, res) => {
-//   try {
-//     const { email, password } = req.body;
-//     const admin = await Admin.findOne({ email });
-
-//     if (!admin || !(await bcrypt.compare(password, admin.password))) {
-//       return res.status(400).json({ message: "Invalid credentials" });
-//     }
-
-//     const ip = req.headers["x-forwarded-for"] || req.socket.remoteAddress;
-//     const location = "Unknown"; // Optionally integrate with IP geolocation API
-
-//     // Update login history
-//     admin.lastLogin = new Date();
-//     admin.loginHistory.push({ timestamp: new Date(), ip, location });
-//     await admin.save();
-
-//     const token = jwt.sign({ id: admin._id, email: admin.email }, JWT_SECRET);
-//     res.json({
-//       token,
-//       admin: { id: admin._id, email: admin.email, name: admin.name },
-//     });
-//   } catch (error) {
-//     res.status(500).json({ message: "Server error", error: error.message });
-//   }
-// });
-
 // Officers routes
 app.get("/api/officers", async (req, res) => {
   try {
@@ -324,12 +294,15 @@ app.get("/api/officers", async (req, res) => {
 app.post(
   "/api/officers",
   authenticateToken,
-  upload.single("image"),
+  (req, res, next) => {
+    const { type } = req.body;
+    if (type === "bot") return uploadOfficerBot.single("image")(req, res, next);
+    else return uploadOfficerPrincipal.single("image")(req, res, next);
+  },
   async (req, res) => {
     try {
       const { name, position, bio, type } = req.body;
-      const image = req.file ? `/uploads/${req.file.filename}` : null;
-
+      const image = req.file?.path || null;
       const officer = new Officer({ name, position, bio, type, image });
       await officer.save();
       res.status(201).json(officer);
@@ -342,7 +315,6 @@ app.post(
 app.put(
   "/api/officers/:id",
   authenticateToken,
-  upload.single("image"),
   async (req, res) => {
     try {
       const { name, position, bio, type } = req.body;
@@ -400,7 +372,7 @@ app.get("/api/events/upcoming", async (req, res) => {
 app.post(
   "/api/events",
   authenticateToken,
-  upload.single("image"),
+  uploadUpcomingEvent.single("image"),
   async (req, res) => {
     try {
       const {
@@ -412,8 +384,9 @@ app.post(
         maxAttendees,
         registrationOpen,
       } = req.body;
-      const image = req.file ? `/uploads/${req.file.filename}` : null;
+      const image = req.file?.path || null;
 
+      const status = new Date(date) < new Date() ? "completed" : "upcoming";
       const event = new Event({
         title,
         description,
@@ -422,6 +395,7 @@ app.post(
         category,
         maxAttendees,
         image,
+        status,
         registrationOpen: registrationOpen !== "false",
       });
       await event.save();
@@ -435,7 +409,6 @@ app.post(
 app.put(
   "/api/events/:id",
   authenticateToken,
-  upload.single("image"),
   async (req, res) => {
     try {
       const {
@@ -483,7 +456,6 @@ app.delete("/api/events/:id", authenticateToken, async (req, res) => {
   }
 });
 
-// Event registration routes
 // Event registration routes
 app.post("/api/events/:id/register", async (req, res) => {
   try {
@@ -656,12 +628,16 @@ app.get("/api/quotes/today", async (req, res) => {
 app.post(
   "/api/quotes",
   authenticateToken,
-  upload.single("image"),
+  (req, res, next) => {
+    const quoteDate = new Date(req.body.date);
+    if (quoteDate < new Date())
+      return uploadPastQuote.single("image")(req, res, next);
+    return uploadNewQuote.single("image")(req, res, next);
+  },
   async (req, res) => {
     try {
       const { text, author, date } = req.body;
-      const image = req.file ? `/uploads/${req.file.filename}` : null;
-
+      const image = req.file?.path || null;
       const quote = new Quote({ text, author, date, image });
       await quote.save();
       res.status(201).json(quote);
@@ -683,7 +659,6 @@ app.delete("/api/quotes/:id", authenticateToken, async (req, res) => {
 app.put(
   "/api/quotes/:id",
   authenticateToken,
-  upload.single("image"),
   async (req, res) => {
     try {
       const { text, author, date } = req.body;
@@ -716,10 +691,16 @@ app.get("/api/past-events", async (req, res) => {
   }
 });
 
+// Combine image and video upload middleware
+const uploadPastMedia = multer().fields([
+  { name: "images", maxCount: 20 },
+  { name: "videos", maxCount: 5 },
+]);
+
 app.post(
   "/api/past-events",
   authenticateToken,
-  upload.array("images", 20),
+  uploadPastMedia,
   async (req, res) => {
     try {
       const {
@@ -732,37 +713,67 @@ app.post(
         attendees,
         highlights,
         category,
-        videos, // JSON string of video objects
+        testimonials,
       } = req.body;
 
-      const images = req.files
-        ? req.files.map((file) => `/uploads/${file.filename}`)
-        : [];
-      const activitiesArray =
-        typeof activities === "string"
-          ? activities.split(",").map((a) => a.trim())
-          : activities || [];
-      const highlightsArray =
-        typeof highlights === "string"
-          ? highlights.split(",").map((h) => h.trim())
-          : highlights || [];
-      const videosArray = videos ? JSON.parse(videos) : [];
+      // Upload images and videos separately
+      const imageUploadMiddleware = uploadPastEvent.array("images", 20);
+      const videoUploadMiddleware = uploadPastEventVideo.array("videos", 5);
 
-      const pastEvent = new PastEvent({
-        title,
-        description,
-        date,
-        location,
-        images,
-        videos: videosArray,
-        activities: activitiesArray,
-        impact,
-        attendees: attendees ? Number.parseInt(attendees) : 0,
-        highlights: highlightsArray,
-        category,
+      imageUploadMiddleware(req, res, (imgErr) => {
+        if (imgErr)
+          return res
+            .status(400)
+            .json({ message: "Image upload failed", error: imgErr.message });
+
+        videoUploadMiddleware(req, res, async (vidErr) => {
+          if (vidErr)
+            return res
+              .status(400)
+              .json({ message: "Video upload failed", error: vidErr.message });
+
+          const images = req.files?.images?.map((file) => file.path) || [];
+          const videoFiles = req.files?.videos || [];
+
+          const videoDescriptions = req.body.videoDescriptions
+            ? JSON.parse(req.body.videoDescriptions)
+            : [];
+
+          const videos = videoFiles.map((file, index) => ({
+            title: file.originalname,
+            url: file.path,
+            description: videoDescriptions[index] || "",
+          }));
+
+          const activitiesArray =
+            typeof activities === "string"
+              ? activities.split(",").map((a) => a.trim())
+              : [];
+          const highlightsArray =
+            typeof highlights === "string"
+              ? highlights.split(",").map((h) => h.trim())
+              : [];
+          const testimonialArray = testimonials ? JSON.parse(testimonials) : [];
+
+          const pastEvent = new PastEvent({
+            title,
+            description,
+            date,
+            location,
+            images,
+            videos,
+            activities: activitiesArray,
+            impact,
+            attendees: attendees ? parseInt(attendees) : 0,
+            highlights: highlightsArray,
+            testimonials: testimonialArray,
+            category,
+          });
+
+          await pastEvent.save();
+          res.status(201).json(pastEvent);
+        });
       });
-      await pastEvent.save();
-      res.status(201).json(pastEvent);
     } catch (error) {
       res.status(500).json({ message: "Server error", error: error.message });
     }
@@ -772,62 +783,99 @@ app.post(
 app.put(
   "/api/past-events/:id",
   authenticateToken,
-  upload.array("images", 20),
+  uploadPastMedia,
   async (req, res) => {
-    try {
-      const {
-        title,
-        description,
-        date,
-        location,
-        activities,
-        impact,
-        attendees,
-        highlights,
-        category,
-        videos,
-        keepExistingImages,
-      } = req.body;
+    const videoUpload = uploadPastEventVideo.array("videos", 5);
+    const imageUpload = uploadPastEvent.array("images", 20);
 
-      const updateData = {
-        title,
-        description,
-        date,
-        location,
-        activities:
-          typeof activities === "string"
-            ? activities.split(",").map((a) => a.trim())
-            : activities || [],
-        impact,
-        attendees: attendees ? Number.parseInt(attendees) : 0,
-        highlights:
-          typeof highlights === "string"
-            ? highlights.split(",").map((h) => h.trim())
-            : highlights || [],
-        category,
-        videos: videos ? JSON.parse(videos) : [],
-      };
+    imageUpload(req, res, (imgErr) => {
+      if (imgErr)
+        return res
+          .status(400)
+          .json({ message: "Image upload failed", error: imgErr.message });
 
-      // Handle images
-      if (req.files && req.files.length > 0) {
-        const newImages = req.files.map((file) => `/uploads/${file.filename}`);
-        if (keepExistingImages === "true") {
-          const existingEvent = await PastEvent.findById(req.params.id);
-          updateData.images = [...(existingEvent.images || []), ...newImages];
-        } else {
-          updateData.images = newImages;
+      videoUpload(req, res, async (vidErr) => {
+        if (vidErr)
+          return res
+            .status(400)
+            .json({ message: "Video upload failed", error: vidErr.message });
+
+        try {
+          const {
+            title,
+            description,
+            date,
+            location,
+            activities,
+            impact,
+            attendees,
+            highlights,
+            category,
+            keepExistingImages,
+            keepExistingVideos,
+            videoDescriptions,
+          } = req.body;
+
+          const updateData = {
+            title,
+            description,
+            date,
+            location,
+            activities:
+              typeof activities === "string"
+                ? activities.split(",").map((a) => a.trim())
+                : [],
+            impact,
+            attendees: attendees ? parseInt(attendees) : 0,
+            highlights:
+              typeof highlights === "string"
+                ? highlights.split(",").map((h) => h.trim())
+                : [],
+            category,
+          };
+
+          // Handle images
+          const newImages = req.files?.images?.map((file) => file.path) || [];
+          if (keepExistingImages === "true") {
+            const existingEvent = await PastEvent.findById(req.params.id);
+            updateData.images = [...(existingEvent.images || []), ...newImages];
+          } else {
+            updateData.images = newImages;
+          }
+
+          // Handle videos
+          const newVideoFiles = req.files?.videos || [];
+          const videoDescriptionsArr = videoDescriptions
+            ? JSON.parse(videoDescriptions)
+            : [];
+
+          const newVideos = newVideoFiles.map((file, index) => ({
+            title: file.originalname,
+            url: file.path,
+            description: videoDescriptionsArr[index] || "",
+          }));
+
+          if (keepExistingVideos === "true") {
+            const existingEvent = await PastEvent.findById(req.params.id);
+            updateData.videos = [...(existingEvent.videos || []), ...newVideos];
+          } else {
+            updateData.videos = newVideos;
+          }
+
+          const pastEvent = await PastEvent.findByIdAndUpdate(
+            req.params.id,
+            updateData,
+            { new: true }
+          );
+
+          res.json(pastEvent);
+        } catch (error) {
+          res
+            .status(500)
+            .json({ message: "Server error", error: error.message });
         }
-      }
-
-      const pastEvent = await PastEvent.findByIdAndUpdate(
-        req.params.id,
-        updateData,
-        { new: true }
-      );
-      res.json(pastEvent);
-    } catch (error) {
-      res.status(500).json({ message: "Server error", error: error.message });
-    }
+      });
+    });
   }
 );
 
