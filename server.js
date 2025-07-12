@@ -706,10 +706,12 @@ app.post(
         : [];
 
       const images = (req.files.images || []).map((f) => f.path);
-      const videos = (req.files.videos || []).map((f) => ({
+
+      // include the index as the second argument
+      const videos = (req.files.videos || []).map((f, i) => ({
         title: f.originalname,
         url: f.path,
-        description: descriptions[i] || "", // or parse descriptions from req.body if you have them
+        description: descriptions[i] || "",
       }));
 
       const pastEvent = new PastEvent({
