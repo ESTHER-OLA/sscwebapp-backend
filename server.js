@@ -752,6 +752,15 @@ app.put(
         videoDescriptions,
       } = req.body;
 
+        // FETCH ONCE if we need to merge either images or videos
+      let existingEvent;
+      if (keepExistingImages === "true" || keepExistingVideos === "true") {
+        existingEvent = await PastEvent.findById(req.params.id);
+        if (!existingEvent) {
+          return res.status(404).json({ message: "Past event not found" });
+        }
+      }
+
       const updateData = {
         title,
         description,
@@ -773,9 +782,9 @@ app.put(
       // Handle images
       const newImages = req.files?.images?.map((file) => file.path) || [];
       if (keepExistingImages === "true") {
-        const existingEvent = await PastEvent.findById(req.params.id);
-        if (!existingEvent)
-          return res.status(404).json({ message: "Event not found" });
+        // const existingEvent = await PastEvent.findById(req.params.id);
+        // if (!existingEvent)
+        //   return res.status(404).json({ message: "Event not found" });
         // const existingEvent = await PastEvent.findById(req.params.id);
         updateData.images = [...(existingEvent.images || []), ...newImages];
       } else {
@@ -795,7 +804,7 @@ app.put(
       }));
 
       if (keepExistingVideos === "true") {
-        const existingEvent = await PastEvent.findById(req.params.id);
+        // const existingEvent = await PastEvent.findById(req.params.id);
         updateData.videos = [...(existingEvent.videos || []), ...newVideos];
       } else {
         updateData.videos = newVideos;
@@ -806,10 +815,6 @@ app.put(
         updateData,
         { new: true }
       );
-      if (!pastEvent) {
-        return res.status(404).json({ message: "Past event not found" });
-      }
-
       res.json(pastEvent);
     } catch (error) {
       res.status(500).json({ message: "Server error", error: error.message });
