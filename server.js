@@ -685,7 +685,7 @@ const uploadPastMedia = [
 app.post(
   "/api/past-events",
   authenticateToken,
-  uploadPastMedia,
+  ...uploadPastMedia,
   async (req, res) => {
     try {
       const {
@@ -701,11 +701,15 @@ app.post(
         testimonials,
       } = req.body;
 
+      const descriptions = req.body.videoDescriptions
+        ? JSON.parse(req.body.videoDescriptions)
+        : [];
+
       const images = (req.files.images || []).map((f) => f.path);
       const videos = (req.files.videos || []).map((f) => ({
         title: f.originalname,
         url: f.path,
-        description: req.description, // or parse descriptions from req.body if you have them
+        description: descriptions[i] || "", // or parse descriptions from req.body if you have them
       }));
 
       const pastEvent = new PastEvent({
@@ -734,7 +738,7 @@ app.post(
 app.put(
   "/api/past-events/:id",
   authenticateToken,
-  uploadPastMedia,
+  ...uploadPastMedia,
   async (req, res) => {
     try {
       const {
@@ -752,7 +756,7 @@ app.put(
         videoDescriptions,
       } = req.body;
 
-        // FETCH ONCE if we need to merge either images or videos
+      // FETCH ONCE if we need to merge either images or videos
       let existingEvent;
       if (keepExistingImages === "true" || keepExistingVideos === "true") {
         existingEvent = await PastEvent.findById(req.params.id);
@@ -782,10 +786,6 @@ app.put(
       // Handle images
       const newImages = req.files?.images?.map((file) => file.path) || [];
       if (keepExistingImages === "true") {
-        // const existingEvent = await PastEvent.findById(req.params.id);
-        // if (!existingEvent)
-        //   return res.status(404).json({ message: "Event not found" });
-        // const existingEvent = await PastEvent.findById(req.params.id);
         updateData.images = [...(existingEvent.images || []), ...newImages];
       } else {
         updateData.images = newImages;
@@ -804,7 +804,6 @@ app.put(
       }));
 
       if (keepExistingVideos === "true") {
-        // const existingEvent = await PastEvent.findById(req.params.id);
         updateData.videos = [...(existingEvent.videos || []), ...newVideos];
       } else {
         updateData.videos = newVideos;
