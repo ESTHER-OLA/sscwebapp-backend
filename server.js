@@ -703,17 +703,19 @@ app.post(
       } = req.body;
 
       const images = req.files?.images?.map((file) => file.path) || [];
-      const videoFiles = req.files?.videos || [];
+        const videos = req.files?.videos?.map((file) => file.path) || [];
+      // const videos = req.body.videos ? JSON.parse(req.body.videos) : [];
+      // const videoFiles = req.files?.videos || [];
 
-      const videoDescriptions = req.body.videoDescriptions
-        ? JSON.parse(req.body.videoDescriptions)
-        : [];
+      // const videoDescriptions = req.body.videoDescriptions
+      //   ? JSON.parse(req.body.videoDescriptions)
+      //   : [];
 
-      const videos = videoFiles.map((file, index) => ({
-        title: file.originalname,
-        url: file.path,
-        description: videoDescriptions[index] || "",
-      }));
+      // const videos = videoFiles.map((file, index) => ({
+      //   title: file.originalname,
+      //   url: file.path,
+      //   description: videoDescriptions[index] || "",
+      // }));
 
       const pastEvent = new PastEvent({
         title,
