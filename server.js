@@ -312,29 +312,23 @@ app.post(
   }
 );
 
-app.put(
-  "/api/officers/:id",
-  authenticateToken,
-  async (req, res) => {
-    try {
-      const { name, position, bio, type } = req.body;
-      const updateData = { name, position, bio, type };
+app.put("/api/officers/:id", authenticateToken, async (req, res) => {
+  try {
+    const { name, position, bio, type } = req.body;
+    const updateData = { name, position, bio, type };
 
-      if (req.file) {
-        updateData.image = `/uploads/${req.file.filename}`;
-      }
-
-      const officer = await Officer.findByIdAndUpdate(
-        req.params.id,
-        updateData,
-        { new: true }
-      );
-      res.json(officer);
-    } catch (error) {
-      res.status(500).json({ message: "Server error", error: error.message });
+    if (req.file) {
+      updateData.image = `/uploads/${req.file.filename}`;
     }
+
+    const officer = await Officer.findByIdAndUpdate(req.params.id, updateData, {
+      new: true,
+    });
+    res.json(officer);
+  } catch (error) {
+    res.status(500).json({ message: "Server error", error: error.message });
   }
-);
+});
 
 app.delete("/api/officers/:id", authenticateToken, async (req, res) => {
   try {
@@ -406,45 +400,41 @@ app.post(
   }
 );
 
-app.put(
-  "/api/events/:id",
-  authenticateToken,
-  async (req, res) => {
-    try {
-      const {
-        title,
-        description,
-        date,
-        location,
-        category,
-        maxAttendees,
-        status,
-        registrationOpen,
-      } = req.body;
-      const updateData = {
-        title,
-        description,
-        date,
-        location,
-        category,
-        maxAttendees,
-        status,
-        registrationOpen,
-      };
+app.put("/api/events/:id", authenticateToken, async (req, res) => {
+  try {
+    const {
+      title,
+      description,
+      date,
+      location,
+      category,
+      maxAttendees,
+      status,
+      registrationOpen,
+    } = req.body;
+    const updateData = {
+      title,
+      description,
+      date,
+      location,
+      category,
+      maxAttendees,
+      status,
+      registrationOpen,
+    };
 
-      if (req.file) {
-        updateData.image = `/uploads/${req.file.filename}`;
-      }
-
-      const event = await Event.findByIdAndUpdate(req.params.id, updateData, {
-        new: true,
-      });
-      res.json(event);
-    } catch (error) {
-      res.status(500).json({ message: "Server error", error: error.message });
+    if (req.file) {
+      updateData.image = `/uploads/${req.file.filename}`;
     }
+
+    const event = await Event.findByIdAndUpdate(req.params.id, updateData, {
+      new: true,
+    });
+    res.json(event);
+  } catch (error) {
+    res.status(500).json({ message: "Server error", error: error.message });
   }
-);
+});
 
 app.delete("/api/events/:id", authenticateToken, async (req, res) => {
   try {
@@ -494,7 +484,7 @@ app.post("/api/events/:id/register", async (req, res) => {
     });
     await registration.save();
 
-    await Event.findByIdAndUpdate(eventId, { $inc: { currentAttendees: 1 } });
+    await Event.ate(eventId, { $inc: { currentAttendees: 1 } });
 
     res.status(201).json({ message: "Registration successful", registration });
   } catch (error) {
@@ -656,30 +646,26 @@ app.delete("/api/quotes/:id", authenticateToken, async (req, res) => {
   }
 });
 
-app.put(
-  "/api/quotes/:id",
-  authenticateToken,
-  async (req, res) => {
-    try {
-      const { text, author, date } = req.body;
-      const updateData = { text, author, date };
+app.put("/api/quotes/:id", authenticateToken, async (req, res) => {
+  try {
+    const { text, author, date } = req.body;
+    const updateData = { text, author, date };
 
-      if (req.file) {
-        updateData.image = `/uploads/${req.file.filename}`;
-      }
-
-      const quote = await Quote.findByIdAndUpdate(req.params.id, updateData, {
-        new: true,
-      });
-      if (!quote) {
-        return res.status(404).json({ message: "Quote not found" });
-      }
-      res.json(quote);
-    } catch (error) {
-      res.status(500).json({ message: "Server error", error: error.message });
+    if (req.file) {
+      updateData.image = `/uploads/${req.file.filename}`;
     }
+
+    const quote = await Quote.findByIdAndUpdate(req.params.id, updateData, {
+      new: true,
+    });
+    if (!quote) {
+      return res.status(404).json({ message: "Quote not found" });
+    }
+    res.json(quote);
+  } catch (error) {
+    res.status(500).json({ message: "Server error", error: error.message });
   }
-);
+});
 
 // Past events routes
 app.get("/api/past-events", async (req, res) => {
@@ -691,9 +677,15 @@ app.get("/api/past-events", async (req, res) => {
   }
 });
 
+const uploadPastMedia = [
+  uploadPastEvent.array("images", 20), // images → CloudinaryStorage for images
+  uploadPastEventVideo.array("videos", 5), // videos → CloudinaryStorage for videos
+];
+
 app.post(
   "/api/past-events",
   authenticateToken,
+  uploadPastMedia,
   async (req, res) => {
     try {
       const {
@@ -709,20 +701,12 @@ app.post(
         testimonials,
       } = req.body;
 
-      const images = req.files?.images?.map((file) => file.path) || [];
-        const videos = req.files?.videos?.map((file) => file.path) || [];
-      // const videos = req.body.videos ? JSON.parse(req.body.videos) : [];
-      // const videoFiles = req.files?.videos || [];
-
-      // const videoDescriptions = req.body.videoDescriptions
-      //   ? JSON.parse(req.body.videoDescriptions)
-      //   : [];
-
-      // const videos = videoFiles.map((file, index) => ({
-      //   title: file.originalname,
-      //   url: file.path,
-      //   description: videoDescriptions[index] || "",
-      // }));
+      const images = (req.files.images || []).map((f) => f.path);
+      const videos = (req.files.videos || []).map((f) => ({
+        title: f.originalname,
+        url: f.path,
+        description: req.description, // or parse descriptions from req.body if you have them
+      }));
 
       const pastEvent = new PastEvent({
         title,
@@ -750,6 +734,7 @@ app.post(
 app.put(
   "/api/past-events/:id",
   authenticateToken,
+  uploadPastMedia,
   async (req, res) => {
     try {
       const {
@@ -821,6 +806,9 @@ app.put(
         updateData,
         { new: true }
       );
+      if (!pastEvent) {
+        return res.status(404).json({ message: "Past event not found" });
+      }
 
       res.json(pastEvent);
     } catch (error) {
