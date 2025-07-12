@@ -1,0 +1,164 @@
+// // Past events routes
+// app.get("/api/past-events", async (req, res) => {
+//   try {
+//     const pastEvents = await PastEvent.find().sort({ date: -1 });
+//     res.json(pastEvents);
+//   } catch (error) {
+//     res.status(500).json({ message: "Server error", error: error.message });
+//   }
+// });
+
+// // Combine image and video upload middleware
+// const uploadPastMedia = multer().fields([
+//   { name: "images", maxCount: 20 },
+//   { name: "videos", maxCount: 5 },
+// ]);
+
+// app.post(
+//   "/api/past-events",
+//   authenticateToken,
+//   uploadPastMedia,
+//   async (req, res) => {
+//     try {
+//       const {
+//         title,
+//         description,
+//         date,
+//         location,
+//         activities,
+//         impact,
+//         attendees,
+//         highlights,
+//         category,
+//         testimonials,
+//       } = req.body;
+
+//       const images = req.files?.images?.map((file) => file.path) || [];
+//         const videos = req.files?.videos?.map((file) => file.path) || [];
+//       // const videos = req.body.videos ? JSON.parse(req.body.videos) : [];
+//       // const videoFiles = req.files?.videos || [];
+
+//       // const videoDescriptions = req.body.videoDescriptions
+//       //   ? JSON.parse(req.body.videoDescriptions)
+//       //   : [];
+
+//       // const videos = videoFiles.map((file, index) => ({
+//       //   title: file.originalname,
+//       //   url: file.path,
+//       //   description: videoDescriptions[index] || "",
+//       // }));
+
+//       const pastEvent = new PastEvent({
+//         title,
+//         description,
+//         date,
+//         location,
+//         images,
+//         videos,
+//         activities: activities?.split(",").map((a) => a.trim()) || [],
+//         impact,
+//         attendees: attendees ? parseInt(attendees) : 0,
+//         highlights: highlights?.split(",").map((h) => h.trim()) || [],
+//         testimonials: testimonials ? JSON.parse(testimonials) : [],
+//         category,
+//       });
+
+//       await pastEvent.save();
+//       res.status(201).json(pastEvent);
+//     } catch (error) {
+//       res.status(500).json({ message: "Server error", error: error.message });
+//     }
+//   }
+// );
+
+// app.put(
+//   "/api/past-events/:id",
+//   authenticateToken,
+//   uploadPastMedia,
+//   async (req, res) => {
+//     try {
+//       const {
+//         title,
+//         description,
+//         date,
+//         location,
+//         activities,
+//         impact,
+//         attendees,
+//         highlights,
+//         category,
+//         keepExistingImages,
+//         keepExistingVideos,
+//         videoDescriptions,
+//       } = req.body;
+
+//       const updateData = {
+//         title,
+//         description,
+//         date,
+//         location,
+//         activities:
+//           typeof activities === "string"
+//             ? activities.split(",").map((a) => a.trim())
+//             : [],
+//         impact,
+//         attendees: attendees ? parseInt(attendees) : 0,
+//         highlights:
+//           typeof highlights === "string"
+//             ? highlights.split(",").map((h) => h.trim())
+//             : [],
+//         category,
+//       };
+
+//       // Handle images
+//       const newImages = req.files?.images?.map((file) => file.path) || [];
+//       if (keepExistingImages === "true") {
+//         const existingEvent = await PastEvent.findById(req.params.id);
+//         if (!existingEvent)
+//           return res.status(404).json({ message: "Event not found" });
+//         // const existingEvent = await PastEvent.findById(req.params.id);
+//         updateData.images = [...(existingEvent.images || []), ...newImages];
+//       } else {
+//         updateData.images = newImages;
+//       }
+
+//       // Handle videos
+//       const newVideoFiles = req.files?.videos || [];
+//       const videoDescriptionsArr = videoDescriptions
+//         ? JSON.parse(videoDescriptions)
+//         : [];
+
+//       const newVideos = newVideoFiles.map((file, index) => ({
+//         title: file.originalname,
+//         url: file.path,
+//         description: videoDescriptionsArr[index] || "",
+//       }));
+
+//       if (keepExistingVideos === "true") {
+//         const existingEvent = await PastEvent.findById(req.params.id);
+//         updateData.videos = [...(existingEvent.videos || []), ...newVideos];
+//       } else {
+//         updateData.videos = newVideos;
+//       }
+
+//       const pastEvent = await PastEvent.findByIdAndUpdate(
+//         req.params.id,
+//         updateData,
+//         { new: true }
+//       );
+
+//       res.json(pastEvent);
+//     } catch (error) {
+//       res.status(500).json({ message: "Server error", error: error.message });
+//     }
+//   }
+// );
+
+// app.delete("/api/past-events/:id", authenticateToken, async (req, res) => {
+//   try {
+//     await PastEvent.findByIdAndDelete(req.params.id);
+//     res.json({ message: "Past event deleted successfully" });
+//   } catch (error) {
+//     res.status(500).json({ message: "Server error", error: error.message });
+//   }
+// });
