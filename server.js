@@ -677,15 +677,12 @@ app.get("/api/past-events", async (req, res) => {
   }
 });
 
-const uploadPastMedia = [
-  uploadPastEvent.array("images", 20), // images → CloudinaryStorage for images
-  uploadPastEventVideo.array("videos", 5), // videos → CloudinaryStorage for videos
-];
+const uploadImages = uploadPastEvent.array("images", 20);
 
 app.post(
   "/api/past-events",
   authenticateToken,
-  ...uploadPastMedia,
+  uploadImages,
   async (req, res) => {
     try {
       const {
@@ -701,18 +698,9 @@ app.post(
         testimonials,
       } = req.body;
 
-      const descriptions = req.body.videoDescriptions
-        ? JSON.parse(req.body.videoDescriptions)
-        : [];
+      const videos = req.body.videos ? JSON.parse(req.body.videos) : [];
 
-      const images = (req.files.images || []).map((f) => f.path);
-
-      // include the index as the second argument
-      const videos = (req.files.videos || []).map((f, i) => ({
-        title: f.originalname,
-        url: f.path,
-        description: descriptions[i] || "",
-      }));
+      const images = (req.files || []).map((f) => f.path);
 
       const pastEvent = new PastEvent({
         title,
@@ -740,7 +728,7 @@ app.post(
 app.put(
   "/api/past-events/:id",
   authenticateToken,
-  ...uploadPastMedia,
+  uploadImages,
   async (req, res) => {
     try {
       const {
@@ -786,30 +774,18 @@ app.put(
       };
 
       // Handle images
-      const newImages = req.files?.images?.map((file) => file.path) || [];
-      if (keepExistingImages === "true") {
-        updateData.images = [...(existingEvent.images || []), ...newImages];
-      } else {
-        updateData.images = newImages;
-      }
+       const uploadedImages = (req.files)?.images?.map((f) => f.path) || [];
+      updateData.images =
+        keepExistingImages === "true"
+          ? [...(existingEvent.images || []), ...uploadedImages]
+          : uploadedImages;
 
       // Handle videos
-      const newVideoFiles = req.files?.videos || [];
-      const videoDescriptionsArr = videoDescriptions
-        ? JSON.parse(videoDescriptions)
-        : [];
-
-      const newVideos = newVideoFiles.map((file, index) => ({
-        title: file.originalname,
-        url: file.path,
-        description: videoDescriptionsArr[index] || "",
-      }));
-
-      if (keepExistingVideos === "true") {
-        updateData.videos = [...(existingEvent.videos || []), ...newVideos];
-      } else {
-        updateData.videos = newVideos;
-      }
+      const clientVideos = req.body.videos ? JSON.parse(req.body.videos) : [];
+      updateData.videos =
+        keepExistingVideos === "true"
+          ? [...(existingEvent.videos || []), ...clientVideos]
+          : clientVideos;
 
       const pastEvent = await PastEvent.findByIdAndUpdate(
         req.params.id,
