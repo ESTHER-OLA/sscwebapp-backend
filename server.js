@@ -679,26 +679,30 @@ app.put("/api/quotes/:id", authenticateToken, async (req, res) => {
   }
 });
 
-// app.put("/api/quotes/:id", authenticateToken, async (req, res) => {
-//   try {
-//     const { text, author, date } = req.body;
-//     const updateData = { text, author, date };
+// Example: In Express.js with Mongoose
+app.get("/api/quotes/today", async (req, res) => {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
 
-//     if (req.file) {
-//       updateData.image = `/uploads/${req.file.filename}`;
-//     }
+  const tomorrow = new Date(today);
+  tomorrow.setDate(today.getDate() + 1);
 
-//     const quote = await Quote.findByIdAndUpdate(req.params.id, updateData, {
-//       new: true,
-//     });
-//     if (!quote) {
-//       return res.status(404).json({ message: "Quote not found" });
-//     }
-//     res.json(quote);
-//   } catch (error) {
-//     res.status(500).json({ message: "Server error", error: error.message });
-//   }
-// });
+  try {
+    const latestQuote = await QuoteModel.find({
+      date: { $gte: today, $lt: tomorrow },
+    })
+      .sort({ createdAt: -1 }) // Get the latest one
+      .limit(1);
+
+    if (!latestQuote.length) {
+      return res.status(404).json({ message: "No quote found for today." });
+    }
+
+    res.json(latestQuote[0]);
+  } catch (err) {
+    res.status(500).json({ message: "Failed to fetch today's quote" });
+  }
+});
 
 // Past events routes
 app.get("/api/past-events", async (req, res) => {
@@ -709,8 +713,6 @@ app.get("/api/past-events", async (req, res) => {
     res.status(500).json({ message: "Server error", error: error.message });
   }
 });
-
-const uploadImages = uploadPastEvent.array("images", 20);
 
 app.post(
   "/api/past-events",
