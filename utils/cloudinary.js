@@ -19,15 +19,15 @@ const createStorage = (folder) =>
   });
 
 // For video uploads in past events
-const createVideoStorage = (folder) =>
-  new CloudinaryStorage({
-    cloudinary,
-    params: {
-      folder,
-      resource_type: "video", // 👈 IMPORTANT for video files
-      allowed_formats: ["mp4", "mov", "avi", "webm"],
-    },
-  });
+// const createVideoStorage = (folder) =>
+//   new CloudinaryStorage({
+//     cloudinary,
+//     params: {
+//       folder,
+//       resource_type: "video", // 👈 IMPORTANT for video files
+//       allowed_formats: ["mp4", "mov", "avi", "webm"],
+//     },
+//   });
 
 // Officer uploads
 export const uploadOfficerBot = multer({
@@ -53,6 +53,6 @@ export const uploadPastQuote = multer({
   storage: createStorage("ssc_quotes/past"),
 });
 
-export const uploadPastEventVideo = multer({
-  storage: createVideoStorage("ssc_events/past/videos"),
-});
+// export const uploadPastEventVideo = multer({
+//   storage: createVideoStorage("ssc_events/past/videos"),
+// });

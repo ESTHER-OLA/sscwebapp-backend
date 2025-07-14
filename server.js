@@ -3,7 +3,7 @@ import mongoose from "mongoose";
 import cors from "cors";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
-import multer from "multer";
+// import multer from "multer";
 import {
   uploadOfficerBot,
   uploadOfficerPrincipal,
@@ -11,7 +11,6 @@ import {
   uploadPastEvent,
   uploadNewQuote,
   uploadPastQuote,
-  uploadPastEventVideo,
 } from "./utils/cloudinary.js";
 import path from "path";
 import dotenv from "dotenv";
@@ -107,7 +106,7 @@ const registrationSchema = new mongoose.Schema(
 
 const quoteSchema = new mongoose.Schema(
   {
-    text: { type: String, required: true },
+    text: { type: String },
     author: { type: String, default: "SSC Team" },
     date: { type: Date, default: Date.now },
     image: { type: String }, // Add image field for uploaded quote designs
@@ -632,6 +631,14 @@ app.post(
     try {
       const { text, author, date } = req.body;
       const image = req.file?.path || null;
+
+      // Custom validation
+      if (!text && !image) {
+        return res.status(400).json({
+          message: "Please provide either a quote text or an image.",
+        });
+      }
+
       const quote = new Quote({ text, author, date, image });
       await quote.save();
       res.status(201).json(quote);
@@ -653,23 +660,45 @@ app.delete("/api/quotes/:id", authenticateToken, async (req, res) => {
 app.put("/api/quotes/:id", authenticateToken, async (req, res) => {
   try {
     const { text, author, date } = req.body;
-    const updateData = { text, author, date };
+    const updateData = { author, date };
 
-    if (req.file) {
-      updateData.image = `/uploads/${req.file.filename}`;
-    }
+    if (text) updateData.text = text;
+    if (req.file) updateData.image = req.file.path;
 
     const quote = await Quote.findByIdAndUpdate(req.params.id, updateData, {
       new: true,
     });
+
     if (!quote) {
       return res.status(404).json({ message: "Quote not found" });
     }
+
     res.json(quote);
   } catch (error) {
     res.status(500).json({ message: "Server error", error: error.message });
   }
 });
+
+// app.put("/api/quotes/:id", authenticateToken, async (req, res) => {
+//   try {
+//     const { text, author, date } = req.body;
+//     const updateData = { text, author, date };
+
+//     if (req.file) {
+//       updateData.image = `/uploads/${req.file.filename}`;
+//     }
+
+//     const quote = await Quote.findByIdAndUpdate(req.params.id, updateData, {
+//       new: true,
+//     });
+//     if (!quote) {
+//       return res.status(404).json({ message: "Quote not found" });
+//     }
+//     res.json(quote);
+//   } catch (error) {
+//     res.status(500).json({ message: "Server error", error: error.message });
+//   }
+// });
 
 // Past events routes
 app.get("/api/past-events", async (req, res) => {
