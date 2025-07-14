@@ -122,6 +122,10 @@ const pastEventSchema = new mongoose.Schema(
     date: { type: Date, required: true },
     location: { type: String, required: true },
     images: [{ type: String }],
+    coverImage: {
+      type: String,
+      required: true, // or false depending on your logic
+    },
     videos: [
       {
         title: { type: String },
@@ -682,7 +686,10 @@ const uploadImages = uploadPastEvent.array("images", 20);
 app.post(
   "/api/past-events",
   authenticateToken,
-  uploadImages,
+  uploadPastEvent.fields([
+    { name: "coverImage", maxCount: 1 },
+    { name: "images", maxCount: 20 },
+  ]),
   async (req, res) => {
     try {
       const {
@@ -700,13 +707,15 @@ app.post(
 
       const videos = req.body.videos ? JSON.parse(req.body.videos) : [];
 
-      const images = (req.files || []).map((f) => f.path);
+      const coverImage = req.files?.coverImage?.[0]?.path || null;
+      const images = req.files?.images?.map((f) => f.path) || [];
 
       const pastEvent = new PastEvent({
         title,
         description,
         date,
         location,
+        coverImage,
         images,
         videos,
         activities: activities?.split(",").map((a) => a.trim()) || [],
@@ -728,7 +737,10 @@ app.post(
 app.put(
   "/api/past-events/:id",
   authenticateToken,
-  uploadImages,
+  uploadPastEvent.fields([
+    { name: "coverImage", maxCount: 1 },
+    { name: "images", maxCount: 20 },
+  ]),
   async (req, res) => {
     try {
       const {
@@ -774,11 +786,17 @@ app.put(
       };
 
       // Handle images
-       const uploadedImages = (req.files)?.images?.map((f) => f.path) || [];
+      const newImages = req.files?.images?.map((f) => f.path) || [];
       updateData.images =
-        keepExistingImages === "true"
-          ? [...(existingEvent.images || []), ...uploadedImages]
-          : uploadedImages;
+        keepExistingImages === "true" && existingEvent
+          ? [...(existingEvent.images || []), ...newImages]
+          : newImages;
+
+      // Handle coverImage (overwrite if provided)
+      const coverImage = req.files?.coverImage?.[0]?.path;
+      if (coverImage) {
+        updateData.coverImage = coverImage;
+      }
 
       // Handle videos
       const clientVideos = req.body.videos ? JSON.parse(req.body.videos) : [];
@@ -807,212 +825,6 @@ app.delete("/api/past-events/:id", authenticateToken, async (req, res) => {
     res.status(500).json({ message: "Server error", error: error.message });
   }
 });
-// Past events routes
-// app.get("/api/past-events", async (req, res) => {
-//   try {
-//     const pastEvents = await PastEvent.find().sort({ date: -1 });
-//     res.json(pastEvents);
-//   } catch (error) {
-//     res.status(500).json({ message: "Server error", error: error.message });
-//   }
-// });
-
-// // Combine image and video upload middleware
-// const uploadPastMedia = multer().fields([
-//   { name: "images", maxCount: 20 },
-//   { name: "videos", maxCount: 5 },
-// ]);
-
-// app.post(
-//   "/api/past-events",
-//   authenticateToken,
-//   uploadPastMedia,
-//   async (req, res) => {
-//     try {
-//       const {
-//         title,
-//         description,
-//         date,
-//         location,
-//         activities,
-//         impact,
-//         attendees,
-//         highlights,
-//         category,
-//         testimonials,
-//       } = req.body;
-
-//       // Upload images and videos separately
-//       const imageUploadMiddleware = uploadPastEvent.array("images", 20);
-//       const videoUploadMiddleware = uploadPastEventVideo.array("videos", 5);
-
-//       imageUploadMiddleware(req, res, (imgErr) => {
-//         if (imgErr)
-//           return res
-//             .status(400)
-//             .json({ message: "Image upload failed", error: imgErr.message });
-
-//         videoUploadMiddleware(req, res, async (vidErr) => {
-//           if (vidErr)
-//             return res
-//               .status(400)
-//               .json({ message: "Video upload failed", error: vidErr.message });
-
-//           const images = req.files?.images?.map((file) => file.path) || [];
-//           const videoFiles = req.files?.videos || [];
-
-//           const videoDescriptions = req.body.videoDescriptions
-//             ? JSON.parse(req.body.videoDescriptions)
-//             : [];
-
-//           const videos = videoFiles.map((file, index) => ({
-//             title: file.originalname,
-//             url: file.path,
-//             description: videoDescriptions[index] || "",
-//           }));
-
-//           const activitiesArray =
-//             typeof activities === "string"
-//               ? activities.split(",").map((a) => a.trim())
-//               : [];
-//           const highlightsArray =
-//             typeof highlights === "string"
-//               ? highlights.split(",").map((h) => h.trim())
-//               : [];
-//           const testimonialArray = testimonials ? JSON.parse(testimonials) : [];
-
-//           const pastEvent = new PastEvent({
-//             title,
-//             description,
-//             date,
-//             location,
-//             images,
-//             videos,
-//             activities: activitiesArray,
-//             impact,
-//             attendees: attendees ? parseInt(attendees) : 0,
-//             highlights: highlightsArray,
-//             testimonials: testimonialArray,
-//             category,
-//           });
-
-//           await pastEvent.save();
-//           res.status(201).json(pastEvent);
-//         });
-//       });
-//     } catch (error) {
-//       res.status(500).json({ message: "Server error", error: error.message });
-//     }
-//   }
-// );
-
-// app.put(
-//   "/api/past-events/:id",
-//   authenticateToken,
-//   uploadPastMedia,
-//   async (req, res) => {
-//     const videoUpload = uploadPastEventVideo.array("videos", 5);
-//     const imageUpload = uploadPastEvent.array("images", 20);
-
-//     imageUpload(req, res, (imgErr) => {
-//       if (imgErr)
-//         return res
-//           .status(400)
-//           .json({ message: "Image upload failed", error: imgErr.message });
-
-//       videoUpload(req, res, async (vidErr) => {
-//         if (vidErr)
-//           return res
-//             .status(400)
-//             .json({ message: "Video upload failed", error: vidErr.message });
-
-//         try {
-//           const {
-//             title,
-//             description,
-//             date,
-//             location,
-//             activities,
-//             impact,
-//             attendees,
-//             highlights,
-//             category,
-//             keepExistingImages,
-//             keepExistingVideos,
-//             videoDescriptions,
-//           } = req.body;
-
-//           const updateData = {
-//             title,
-//             description,
-//             date,
-//             location,
-//             activities:
-//               typeof activities === "string"
-//                 ? activities.split(",").map((a) => a.trim())
-//                 : [],
-//             impact,
-//             attendees: attendees ? parseInt(attendees) : 0,
-//             highlights:
-//               typeof highlights === "string"
-//                 ? highlights.split(",").map((h) => h.trim())
-//                 : [],
-//             category,
-//           };
-
-//           // Handle images
-//           const newImages = req.files?.images?.map((file) => file.path) || [];
-//           if (keepExistingImages === "true") {
-//             const existingEvent = await PastEvent.findById(req.params.id);
-//             updateData.images = [...(existingEvent.images || []), ...newImages];
-//           } else {
-//             updateData.images = newImages;
-//           }
-
-//           // Handle videos
-//           const newVideoFiles = req.files?.videos || [];
-//           const videoDescriptionsArr = videoDescriptions
-//             ? JSON.parse(videoDescriptions)
-//             : [];
-
-//           const newVideos = newVideoFiles.map((file, index) => ({
-//             title: file.originalname,
-//             url: file.path,
-//             description: videoDescriptionsArr[index] || "",
-//           }));
-
-//           if (keepExistingVideos === "true") {
-//             const existingEvent = await PastEvent.findById(req.params.id);
-//             updateData.videos = [...(existingEvent.videos || []), ...newVideos];
-//           } else {
-//             updateData.videos = newVideos;
-//           }
-
-//           const pastEvent = await PastEvent.findByIdAndUpdate(
-//             req.params.id,
-//             updateData,
-//             { new: true }
-//           );
-
-//           res.json(pastEvent);
-//         } catch (error) {
-//           res
-//             .status(500)
-//             .json({ message: "Server error", error: error.message });
-//         }
-//       });
-//     });
-//   }
-// );
-
-// app.delete("/api/past-events/:id", authenticateToken, async (req, res) => {
-//   try {
-//     await PastEvent.findByIdAndDelete(req.params.id);
-//     res.json({ message: "Past event deleted successfully" });
-//   } catch (error) {
-//     res.status(500).json({ message: "Server error", error: error.message });
-//   }
-// });
 
 // Community member routes
 app.post("/api/community/join", async (req, res) => {
