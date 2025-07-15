@@ -1046,6 +1046,31 @@ app.get("/api/admin/dashboard-stats", authenticateToken, async (req, res) => {
   }
 });
 
+function adminTemplate({
+  fullName,
+  emailAddress,
+  phoneNumber,
+  subjectMessage,
+  message,
+}) {
+  return `
+    <h2>New Contact Message</h2>
+    <p><strong>Name:</strong> ${fullName}</p>
+    <p><strong>Email:</strong> ${emailAddress}</p>
+    <p><strong>Phone:</strong> ${phoneNumber}</p>
+    <p><strong>Subject:</strong> ${subjectMessage}</p>
+    <p><strong>Message:</strong><br/>${message}</p>
+  `;
+}
+
+function userTemplate(name) {
+  return `
+    <h2>Hi ${name},</h2>
+    <p>Thanks for reaching out to Sweet Savour Connect. We have received your message and will respond shortly.</p>
+    <p>Warm regards,<br/>SSC Team</p>
+  `;
+}
+
 app.post("/api/contact", async (req, res) => {
   const { fullName, emailAddress, phoneNumber, subjectMessage, message } =
     req.body;
