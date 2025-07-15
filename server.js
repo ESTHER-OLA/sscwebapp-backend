@@ -1098,7 +1098,7 @@ app.post("/api/contact", async (req, res) => {
 
     // ADMIN EMAIL
     await transporter.sendMail({
-      from: `"SSC Contact Form" <${process.env.EMAIL_USER}>`,
+      from: process.env.EMAIL_USER,
       to: "sweetsavourconnect@gmail.com",
       subject: `New Contact Message: ${subjectMessage}`,
       html: adminTemplate({
@@ -1112,7 +1112,7 @@ app.post("/api/contact", async (req, res) => {
 
     // CONFIRMATION TO USER
     await transporter.sendMail({
-      from: `"Sweet Savour Connect" <${process.env.EMAIL_USER}>`,
+      from: process.env.EMAIL_USER,
       to: emailAddress,
       subject: "Thanks for reaching out to SSC!",
       html: userTemplate(fullName),
