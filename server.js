@@ -15,6 +15,7 @@ import {
 import path from "path";
 import dotenv from "dotenv";
 import { fileURLToPath } from "url";
+import nodemailer from "nodemailer";
 
 dotenv.config();
 
@@ -1047,4 +1048,60 @@ app.get("/api/admin/dashboard-stats", authenticateToken, async (req, res) => {
 
 app.listen(PORT, () => {
   console.log(`Server running on port ${PORT}`);
+});
+
+app.post("/api/contact", async (req, res) => {
+  const { fullName, emailAddress, phoneNumber, subjectMessage, message } =
+    req.body;
+
+  if (
+    !fullName ||
+    !emailAddress ||
+    !phoneNumber ||
+    !subjectMessage ||
+    !message
+  ) {
+    return res.status(400).json({ message: "All fields are required." });
+  }
+
+  try {
+    const transporter = nodemailer.createTransport({
+      host: "smtp-relay.brevo.com",
+      port: 587,
+      secure: false,
+      auth: {
+        user: process.env.EMAIL_USER,
+        pass: process.env.EMAIL_PASS,
+      },
+    });
+
+    // ADMIN EMAIL
+    await transporter.sendMail({
+      from: `"SSC Contact Form" <${process.env.EMAIL_USER}>`,
+      to: "sweetsavourconnect@gmail.com",
+      subject: `New Contact Message: ${subjectMessage}`,
+      html: adminTemplate({
+        fullName,
+        emailAddress,
+        phoneNumber,
+        subjectMessage,
+        message,
+      }),
+    });
+
+    // CONFIRMATION TO USER
+    await transporter.sendMail({
+      from: `"Sweet Savour Connect" <${process.env.EMAIL_USER}>`,
+      to: emailAddress,
+      subject: "Thanks for reaching out to SSC!",
+      html: userTemplate(fullName),
+    });
+
+    res
+      .status(200)
+      .json({ message: "Message sent and confirmation email delivered!" });
+  } catch (error) {
+    console.error("Email sending failed:", error.message);
+    res.status(500).json({ message: "Failed to send emails." });
+  }
 });
