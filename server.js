@@ -1046,10 +1046,6 @@ app.get("/api/admin/dashboard-stats", authenticateToken, async (req, res) => {
   }
 });
 
-app.listen(PORT, () => {
-  console.log(`Server running on port ${PORT}`);
-});
-
 app.post("/api/contact", async (req, res) => {
   const { fullName, emailAddress, phoneNumber, subjectMessage, message } =
     req.body;
@@ -1104,4 +1100,8 @@ app.post("/api/contact", async (req, res) => {
     console.error("Email sending failed:", error.message);
     res.status(500).json({ message: "Failed to send emails." });
   }
+});
+
+app.listen(PORT, () => {
+  console.log(`Server running on port ${PORT}`);
 });
