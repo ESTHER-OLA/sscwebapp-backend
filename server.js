@@ -1093,15 +1093,6 @@ app.post("/api/contact", async (req, res) => {
         pass: process.env.EMAIL_PASS, // your Gmail App Password
       },
     });
-    // const transporter = nodemailer.createTransport({
-    //   host: "smtp-relay.brevo.com",
-    //   port: 587,
-    //   secure: false,
-    //   auth: {
-    //     user: process.env.EMAIL_USER,
-    //     pass: process.env.EMAIL_PASS,
-    //   },
-    // });
 
     // ADMIN EMAIL
     await transporter.sendMail({
