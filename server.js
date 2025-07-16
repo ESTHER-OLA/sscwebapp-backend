@@ -1087,18 +1087,25 @@ app.post("/api/contact", async (req, res) => {
 
   try {
     const transporter = nodemailer.createTransport({
-      host: "smtp-relay.brevo.com",
-      port: 587,
-      secure: false,
+      service: "gmail",
       auth: {
-        user: process.env.EMAIL_USER,
-        pass: process.env.EMAIL_PASS,
+        user: process.env.EMAIL_USER, // your Gmail address
+        pass: process.env.EMAIL_PASS, // your Gmail App Password
       },
     });
+    // const transporter = nodemailer.createTransport({
+    //   host: "smtp-relay.brevo.com",
+    //   port: 587,
+    //   secure: false,
+    //   auth: {
+    //     user: process.env.EMAIL_USER,
+    //     pass: process.env.EMAIL_PASS,
+    //   },
+    // });
 
     // ADMIN EMAIL
     await transporter.sendMail({
-      from: process.env.EMAIL_USER,
+      from: `"SSC Contact Form" <${process.env.EMAIL_USER}>`,
       to: "sweetsavourconnect@gmail.com",
       subject: `New Contact Message: ${subjectMessage}`,
       html: adminTemplate({
@@ -1112,7 +1119,7 @@ app.post("/api/contact", async (req, res) => {
 
     // CONFIRMATION TO USER
     await transporter.sendMail({
-      from: process.env.EMAIL_USER,
+      from: `"Sweet Savour Connect" <${process.env.EMAIL_USER}>`,
       to: emailAddress,
       subject: "Thanks for reaching out to SSC!",
       html: userTemplate(fullName),
