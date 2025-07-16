@@ -1092,6 +1092,9 @@ app.post("/api/contact", async (req, res) => {
         user: process.env.EMAIL_USER, // your Gmail address
         pass: process.env.EMAIL_PASS, // your Gmail App Password
       },
+      tls: {
+        rejectUnauthorized: false, // helps in Render sometimes
+      },
     });
 
     // ADMIN EMAIL
