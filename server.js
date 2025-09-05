@@ -3,7 +3,6 @@ import mongoose from "mongoose";
 import cors from "cors";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
-// import multer from "multer";
 import {
   uploadOfficerBot,
   uploadOfficerPrincipal,
@@ -15,7 +14,7 @@ import {
 import path from "path";
 import dotenv from "dotenv";
 import { fileURLToPath } from "url";
-import nodemailer from "nodemailer";
+
 
 dotenv.config();
 
@@ -26,6 +25,7 @@ const app = express();
 const PORT = process.env.PORT || 5000;
 const JWT_SECRET = process.env.JWT_SECRET;
 const MONGODB_URI = process.env.MONGODB_URI;
+const resend = new Resend(process.env.RESEND_API_KEY); // 👈 Uses your .env key
 
 // Middleware
 app.use(cors());
@@ -228,7 +228,7 @@ app.post("/api/auth/register", async (req, res) => {
   }
 });
 
-import fetch from "node-fetch"; // Add this at the top if not already
+import fetch from "node-fetch"; 
 
 app.post("/api/auth/login", async (req, res) => {
   try {
@@ -488,7 +488,7 @@ app.post("/api/events/:id/register", async (req, res) => {
     });
     await registration.save();
 
-    await Event.ate(eventId, { $inc: { currentAttendees: 1 } });
+   await Event.updateOne({ _id: eventId }, { $inc: { currentAttendees: 1 } });
 
     res.status(201).json({ message: "Registration successful", registration });
   } catch (error) {
@@ -1043,88 +1043,6 @@ app.get("/api/admin/dashboard-stats", authenticateToken, async (req, res) => {
     });
   } catch (error) {
     res.status(500).json({ message: "Server error", error: error.message });
-  }
-});
-
-function adminTemplate({
-  fullName,
-  emailAddress,
-  phoneNumber,
-  subjectMessage,
-  message,
-}) {
-  return `
-    <h2>New Contact Message</h2>
-    <p><strong>Name:</strong> ${fullName}</p>
-    <p><strong>Email:</strong> ${emailAddress}</p>
-    <p><strong>Phone:</strong> ${phoneNumber}</p>
-    <p><strong>Subject:</strong> ${subjectMessage}</p>
-    <p><strong>Message:</strong><br/>${message}</p>
-  `;
-}
-
-function userTemplate(name) {
-  return `
-    <h2>Hi ${name},</h2>
-    <p>Thanks for reaching out to Sweet Savour Connect. We have received your message and will respond shortly.</p>
-    <p>Warm regards,<br/>SSC Team</p>
-  `;
-}
-
-app.post("/api/contact", async (req, res) => {
-  const { fullName, emailAddress, phoneNumber, subjectMessage, message } =
-    req.body;
-
-  if (
-    !fullName ||
-    !emailAddress ||
-    !phoneNumber ||
-    !subjectMessage ||
-    !message
-  ) {
-    return res.status(400).json({ message: "All fields are required." });
-  }
-
-  try {
-    const transporter = nodemailer.createTransport({
-      service: "gmail",
-      auth: {
-        user: process.env.EMAIL_USER, // your Gmail address
-        pass: process.env.EMAIL_PASS, // your Gmail App Password
-      },
-      tls: {
-        rejectUnauthorized: false, // helps in Render sometimes
-      },
-    });
-
-    // ADMIN EMAIL
-    await transporter.sendMail({
-      from: `"SSC Contact Form" <${process.env.EMAIL_USER}>`,
-      to: "sweetsavourconnect@gmail.com",
-      subject: `New Contact Message: ${subjectMessage}`,
-      html: adminTemplate({
-        fullName,
-        emailAddress,
-        phoneNumber,
-        subjectMessage,
-        message,
-      }),
-    });
-
-    // CONFIRMATION TO USER
-    await transporter.sendMail({
-      from: `"Sweet Savour Connect" <${process.env.EMAIL_USER}>`,
-      to: emailAddress,
-      subject: "Thanks for reaching out to SSC!",
-      html: userTemplate(fullName),
-    });
-
-    res
-      .status(200)
-      .json({ message: "Message sent and confirmation email delivered!" });
-  } catch (error) {
-    console.error("Email sending failed:", error.message);
-    res.status(500).json({ message: "Failed to send emails." });
   }
 });
 

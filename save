@@ -1,376 +1,125 @@
-// // Past events routes
-// app.get("/api/past-events", async (req, res) => {
+// function adminTemplate({
+//   fullName,
+//   emailAddress,
+//   phoneNumber,
+//   subjectMessage,
+//   message,
+// }) {
+//   return `
+//     <h2>New Contact Message</h2>
+//     <p><strong>Name:</strong> ${fullName}</p>
+//     <p><strong>Email:</strong> ${emailAddress}</p>
+//     <p><strong>Phone:</strong> ${phoneNumber}</p>
+//     <p><strong>Subject:</strong> ${subjectMessage}</p>
+//     <p><strong>Message:</strong><br/>${message}</p>
+//   `;
+// }
+
+// function userTemplate(name) {
+//   return `
+//     <h2>Hi ${name},</h2>
+//     <p>Thanks for reaching out to Sweet Savour Connect. We have received your message and will respond shortly.</p>
+//     <p>Warm regards,<br/>SSC Team</p>
+//   `;
+// }
+
+// app.post("/api/contact", async (req, res) => {
+//   const { fullName, emailAddress, phoneNumber, subjectMessage, message } =
+//     req.body;
+
+//   if (
+//     !fullName ||
+//     !emailAddress ||
+//     !phoneNumber ||
+//     !subjectMessage ||
+//     !message
+//   ) {
+//     return res.status(400).json({ message: "All fields are required." });
+//   }
+
 //   try {
-//     const pastEvents = await PastEvent.find().sort({ date: -1 });
-//     res.json(pastEvents);
-//   } catch (error) {
-//     res.status(500).json({ message: "Server error", error: error.message });
-//   }
-// });
-
-// // Combine image and video upload middleware
-// const uploadPastMedia = multer().fields([
-//   { name: "images", maxCount: 20 },
-//   { name: "videos", maxCount: 5 },
-// ]);
-
-// app.post(
-//   "/api/past-events",
-//   authenticateToken,
-//   uploadPastMedia,
-//   async (req, res) => {
-//     try {
-//       const {
-//         title,
-//         description,
-//         date,
-//         location,
-//         activities,
-//         impact,
-//         attendees,
-//         highlights,
-//         category,
-//         testimonials,
-//       } = req.body;
-
-//       const images = req.files?.images?.map((file) => file.path) || [];
-//         const videos = req.files?.videos?.map((file) => file.path) || [];
-//       // const videos = req.body.videos ? JSON.parse(req.body.videos) : [];
-//       // const videoFiles = req.files?.videos || [];
-
-//       // const videoDescriptions = req.body.videoDescriptions
-//       //   ? JSON.parse(req.body.videoDescriptions)
-//       //   : [];
-
-//       // const videos = videoFiles.map((file, index) => ({
-//       //   title: file.originalname,
-//       //   url: file.path,
-//       //   description: videoDescriptions[index] || "",
-//       // }));
-
-//       const pastEvent = new PastEvent({
-//         title,
-//         description,
-//         date,
-//         location,
-//         images,
-//         videos,
-//         activities: activities?.split(",").map((a) => a.trim()) || [],
-//         impact,
-//         attendees: attendees ? parseInt(attendees) : 0,
-//         highlights: highlights?.split(",").map((h) => h.trim()) || [],
-//         testimonials: testimonials ? JSON.parse(testimonials) : [],
-//         category,
-//       });
-
-//       await pastEvent.save();
-//       res.status(201).json(pastEvent);
-//     } catch (error) {
-//       res.status(500).json({ message: "Server error", error: error.message });
-//     }
-//   }
-// );
-
-// app.put(
-//   "/api/past-events/:id",
-//   authenticateToken,
-//   uploadPastMedia,
-//   async (req, res) => {
-//     try {
-//       const {
-//         title,
-//         description,
-//         date,
-//         location,
-//         activities,
-//         impact,
-//         attendees,
-//         highlights,
-//         category,
-//         keepExistingImages,
-//         keepExistingVideos,
-//         videoDescriptions,
-//       } = req.body;
-
-//       const updateData = {
-//         title,
-//         description,
-//         date,
-//         location,
-//         activities:
-//           typeof activities === "string"
-//             ? activities.split(",").map((a) => a.trim())
-//             : [],
-//         impact,
-//         attendees: attendees ? parseInt(attendees) : 0,
-//         highlights:
-//           typeof highlights === "string"
-//             ? highlights.split(",").map((h) => h.trim())
-//             : [],
-//         category,
-//       };
-
-//       // Handle images
-//       const newImages = req.files?.images?.map((file) => file.path) || [];
-//       if (keepExistingImages === "true") {
-//         const existingEvent = await PastEvent.findById(req.params.id);
-//         if (!existingEvent)
-//           return res.status(404).json({ message: "Event not found" });
-//         // const existingEvent = await PastEvent.findById(req.params.id);
-//         updateData.images = [...(existingEvent.images || []), ...newImages];
-//       } else {
-//         updateData.images = newImages;
-//       }
-
-//       // Handle videos
-//       const newVideoFiles = req.files?.videos || [];
-//       const videoDescriptionsArr = videoDescriptions
-//         ? JSON.parse(videoDescriptions)
-//         : [];
-
-//       const newVideos = newVideoFiles.map((file, index) => ({
-//         title: file.originalname,
-//         url: file.path,
-//         description: videoDescriptionsArr[index] || "",
-//       }));
-
-//       if (keepExistingVideos === "true") {
-//         const existingEvent = await PastEvent.findById(req.params.id);
-//         updateData.videos = [...(existingEvent.videos || []), ...newVideos];
-//       } else {
-//         updateData.videos = newVideos;
-//       }
-
-//       const pastEvent = await PastEvent.findByIdAndUpdate(
-//         req.params.id,
-//         updateData,
-//         { new: true }
-//       );
-
-//       res.json(pastEvent);
-//     } catch (error) {
-//       res.status(500).json({ message: "Server error", error: error.message });
-//     }
-//   }
-// );
-
-// app.delete("/api/past-events/:id", authenticateToken, async (req, res) => {
-//   try {
-//     await PastEvent.findByIdAndDelete(req.params.id);
-//     res.json({ message: "Past event deleted successfully" });
-//   } catch (error) {
-//     res.status(500).json({ message: "Server error", error: error.message });
-//   }
-// });
-
-
-
-
-old-new
-
-// Past events routes
-// app.get("/api/past-events", async (req, res) => {
-//   try {
-//     const pastEvents = await PastEvent.find().sort({ date: -1 });
-//     res.json(pastEvents);
-//   } catch (error) {
-//     res.status(500).json({ message: "Server error", error: error.message });
-//   }
-// });
-
-// // Combine image and video upload middleware
-// const uploadPastMedia = multer().fields([
-//   { name: "images", maxCount: 20 },
-//   { name: "videos", maxCount: 5 },
-// ]);
-
-// app.post(
-//   "/api/past-events",
-//   authenticateToken,
-//   uploadPastMedia,
-//   async (req, res) => {
-//     try {
-//       const {
-//         title,
-//         description,
-//         date,
-//         location,
-//         activities,
-//         impact,
-//         attendees,
-//         highlights,
-//         category,
-//         testimonials,
-//       } = req.body;
-
-//       // Upload images and videos separately
-//       const imageUploadMiddleware = uploadPastEvent.array("images", 20);
-//       const videoUploadMiddleware = uploadPastEventVideo.array("videos", 5);
-
-//       imageUploadMiddleware(req, res, (imgErr) => {
-//         if (imgErr)
-//           return res
-//             .status(400)
-//             .json({ message: "Image upload failed", error: imgErr.message });
-
-//         videoUploadMiddleware(req, res, async (vidErr) => {
-//           if (vidErr)
-//             return res
-//               .status(400)
-//               .json({ message: "Video upload failed", error: vidErr.message });
-
-//           const images = req.files?.images?.map((file) => file.path) || [];
-//           const videoFiles = req.files?.videos || [];
-
-//           const videoDescriptions = req.body.videoDescriptions
-//             ? JSON.parse(req.body.videoDescriptions)
-//             : [];
-
-//           const videos = videoFiles.map((file, index) => ({
-//             title: file.originalname,
-//             url: file.path,
-//             description: videoDescriptions[index] || "",
-//           }));
-
-//           const activitiesArray =
-//             typeof activities === "string"
-//               ? activities.split(",").map((a) => a.trim())
-//               : [];
-//           const highlightsArray =
-//             typeof highlights === "string"
-//               ? highlights.split(",").map((h) => h.trim())
-//               : [];
-//           const testimonialArray = testimonials ? JSON.parse(testimonials) : [];
-
-//           const pastEvent = new PastEvent({
-//             title,
-//             description,
-//             date,
-//             location,
-//             images,
-//             videos,
-//             activities: activitiesArray,
-//             impact,
-//             attendees: attendees ? parseInt(attendees) : 0,
-//             highlights: highlightsArray,
-//             testimonials: testimonialArray,
-//             category,
-//           });
-
-//           await pastEvent.save();
-//           res.status(201).json(pastEvent);
-//         });
-//       });
-//     } catch (error) {
-//       res.status(500).json({ message: "Server error", error: error.message });
-//     }
-//   }
-// );
-
-// app.put(
-//   "/api/past-events/:id",
-//   authenticateToken,
-//   uploadPastMedia,
-//   async (req, res) => {
-//     const videoUpload = uploadPastEventVideo.array("videos", 5);
-//     const imageUpload = uploadPastEvent.array("images", 20);
-
-//     imageUpload(req, res, (imgErr) => {
-//       if (imgErr)
-//         return res
-//           .status(400)
-//           .json({ message: "Image upload failed", error: imgErr.message });
-
-//       videoUpload(req, res, async (vidErr) => {
-//         if (vidErr)
-//           return res
-//             .status(400)
-//             .json({ message: "Video upload failed", error: vidErr.message });
-
-//         try {
-//           const {
-//             title,
-//             description,
-//             date,
-//             location,
-//             activities,
-//             impact,
-//             attendees,
-//             highlights,
-//             category,
-//             keepExistingImages,
-//             keepExistingVideos,
-//             videoDescriptions,
-//           } = req.body;
-
-//           const updateData = {
-//             title,
-//             description,
-//             date,
-//             location,
-//             activities:
-//               typeof activities === "string"
-//                 ? activities.split(",").map((a) => a.trim())
-//                 : [],
-//             impact,
-//             attendees: attendees ? parseInt(attendees) : 0,
-//             highlights:
-//               typeof highlights === "string"
-//                 ? highlights.split(",").map((h) => h.trim())
-//                 : [],
-//             category,
-//           };
-
-//           // Handle images
-//           const newImages = req.files?.images?.map((file) => file.path) || [];
-//           if (keepExistingImages === "true") {
-//             const existingEvent = await PastEvent.findById(req.params.id);
-//             updateData.images = [...(existingEvent.images || []), ...newImages];
-//           } else {
-//             updateData.images = newImages;
-//           }
-
-//           // Handle videos
-//           const newVideoFiles = req.files?.videos || [];
-//           const videoDescriptionsArr = videoDescriptions
-//             ? JSON.parse(videoDescriptions)
-//             : [];
-
-//           const newVideos = newVideoFiles.map((file, index) => ({
-//             title: file.originalname,
-//             url: file.path,
-//             description: videoDescriptionsArr[index] || "",
-//           }));
-
-//           if (keepExistingVideos === "true") {
-//             const existingEvent = await PastEvent.findById(req.params.id);
-//             updateData.videos = [...(existingEvent.videos || []), ...newVideos];
-//           } else {
-//             updateData.videos = newVideos;
-//           }
-
-//           const pastEvent = await PastEvent.findByIdAndUpdate(
-//             req.params.id,
-//             updateData,
-//             { new: true }
-//           );
-
-//           res.json(pastEvent);
-//         } catch (error) {
-//           res
-//             .status(500)
-//             .json({ message: "Server error", error: error.message });
-//         }
-//       });
+//     const transporter = nodemailer.createTransport({
+//       service: "gmail",
+//       auth: {
+//         user: process.env.EMAIL_USER, // your Gmail address
+//         pass: process.env.EMAIL_PASS, // your Gmail App Password
+//       },
+//       tls: {
+//         rejectUnauthorized: false, // helps in Render sometimes
+//       },
 //     });
-//   }
-// );
 
-// app.delete("/api/past-events/:id", authenticateToken, async (req, res) => {
-//   try {
-//     await PastEvent.findByIdAndDelete(req.params.id);
-//     res.json({ message: "Past event deleted successfully" });
+//     // ADMIN EMAIL
+//     await transporter.sendMail({
+//       from: `"SSC Contact Form" <${process.env.EMAIL_USER}>`,
+//       to: "sweetsavourconnect@gmail.com",
+//       subject: `New Contact Message: ${subjectMessage}`,
+//       html: adminTemplate({
+//         fullName,
+//         emailAddress,
+//         phoneNumber,
+//         subjectMessage,
+//         message,
+//       }),
+//     });
+
+//     // CONFIRMATION TO USER
+//     await transporter.sendMail({
+//       from: `"Sweet Savour Connect" <${process.env.EMAIL_USER}>`,
+//       to: emailAddress,
+//       subject: "Thanks for reaching out to SSC!",
+//       html: userTemplate(fullName),
+//     });
+
+//     res
+//       .status(200)
+//       .json({ message: "Message sent and confirmation email delivered!" });
 //   } catch (error) {
-//     res.status(500).json({ message: "Server error", error: error.message });
+//     console.error("Email sending failed:", error.message);
+//     res.status(500).json({ message: "Failed to send emails." });
 //   }
 // });
+
+import { Resend } from "resend";
+
+app.post("/api/contact", async (req, res) => {
+  const { fullName, emailAddress, subjectMessage, message } = req.body;
+  console.log("Received contact form data:", {
+    fullName,
+    emailAddress,
+    subjectMessage,
+    message,
+  });
+
+  try {
+    // 1. Send email to your Gmail
+    await resend.emails.send({
+      from: `"SSC Contact Form" <${process.env.EMAIL_USER}>`, // use verified domain
+      to: "sweetsavourconnect@gmail.com", // 👈 Replace with your Gmail
+      subject: "New Contact Form Submission",
+      html: `
+        <p><strong>Full Name:</strong> ${fullName}</p>
+        <p><strong>Email:</strong> ${emailAddress}</p>
+        <p><strong>Subject Message:</strong> ${subjectMessage}</p>
+        <p><strong>Message:</strong> ${message}</p>
+      `,
+    });
+
+    // 2. Confirmation to the user
+    await resend.emails.send({
+      from: `"SSC Contact Form" <${process.env.EMAIL_USER}>`,
+      to: emailAddress,
+      subject: "We received your message!",
+      html: `
+        <p>Hi ${fullName},</p>
+        <p>Thanks for reaching out to SSC! We'll get back to you shortly.</p>
+        <p>– Sweet Savour Connect Team</p>
+      `,
+    });
+
+    res.status(200).json({ message: "Emails sent successfully!" });
+  } catch (error) {
+    console.error("Contact form error:", error);
+    res.status(500).json({ message: "Failed to send emails." });
+  }
+});
