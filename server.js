@@ -15,7 +15,6 @@ import path from "path";
 import dotenv from "dotenv";
 import { fileURLToPath } from "url";
 
-
 dotenv.config();
 
 const __filename = fileURLToPath(import.meta.url);
@@ -25,7 +24,7 @@ const app = express();
 const PORT = process.env.PORT || 5000;
 const JWT_SECRET = process.env.JWT_SECRET;
 const MONGODB_URI = process.env.MONGODB_URI;
-const resend = new Resend(process.env.RESEND_API_KEY); // 👈 Uses your .env key
+// const resend = new Resend(process.env.RESEND_API_KEY); // 👈 Uses your .env key
 
 // Middleware
 app.use(cors());
@@ -228,7 +227,7 @@ app.post("/api/auth/register", async (req, res) => {
   }
 });
 
-import fetch from "node-fetch"; 
+import fetch from "node-fetch";
 
 app.post("/api/auth/login", async (req, res) => {
   try {
@@ -488,7 +487,7 @@ app.post("/api/events/:id/register", async (req, res) => {
     });
     await registration.save();
 
-   await Event.updateOne({ _id: eventId }, { $inc: { currentAttendees: 1 } });
+    await Event.updateOne({ _id: eventId }, { $inc: { currentAttendees: 1 } });
 
     res.status(201).json({ message: "Registration successful", registration });
   } catch (error) {
