@@ -1,3 +1,7 @@
+import Event from "../models/Event.js";
+import PastEvent from "../models/PastEvent.js";
+import Registration from "../models/Registration.js";
+
 // Utility function to move expired events into PastEvent
 export const moveExpiredEvents = async () => {
   try {
