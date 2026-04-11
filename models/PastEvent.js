@@ -18,7 +18,7 @@ const pastEventSchema = new mongoose.Schema(
     activities: [{ type: String }],
     impact: { type: String },
 
-    // ✅ Keep both
+    // Keep both
     attendees: [
       {
         name: { type: String, required: true },

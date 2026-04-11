@@ -1,6 +1,6 @@
 import Quote from "../models/Quote.js";
 
-// ✅ Create quote (with validation + image handling)
+// Create quote (with validation + image handling)
 export const createQuote = async (req, res) => {
   try {
     const { text, author, date } = req.body;

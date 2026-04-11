@@ -4,6 +4,6 @@ import { authenticateToken } from "../middleware/authMiddleware.js";
 
 const router = express.Router();
 
-router.get("/dashboard-stats", authenticateToken, getDashboardStats);
+router.get("/", authenticateToken, getDashboardStats);
 
 export default router;
