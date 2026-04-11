@@ -13,14 +13,14 @@ import { uploadNewQuote, uploadPastQuote } from "../utils/cloudinary.js";
 const router = express.Router();
 
 // Get all quotes
-router.get("/quotes", getQuotes);
+router.get("/", getQuotes);
 
 // Get today's quote
-router.get("/quotes/today", getTodayQuote);
+router.get("/today", getTodayQuote);
 
 // Create quote (with dynamic image upload based on date)
 router.post(
-  "/quotes",
+  "/",
   authenticateToken,
   (req, res, next) => {
     const quoteDate = new Date(req.body.date);
@@ -29,13 +29,13 @@ router.post(
     }
     return uploadNewQuote.single("image")(req, res, next);
   },
-  createQuote
+  createQuote,
 );
 
 // Update quote
-router.put("/quotes/:id", authenticateToken, updateQuote);
+router.put("/:id", authenticateToken, updateQuote);
 
 // Delete quote
-router.delete("/quotes/:id", authenticateToken, deleteQuote);
+router.delete("/:id", authenticateToken, deleteQuote);
 
 export default router;
