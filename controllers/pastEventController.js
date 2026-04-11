@@ -15,7 +15,7 @@ export const getPastEvents = async (req, res) => {
           attendeesCount: registrations.length,
           attendeesDetails: registrations,
         };
-      })
+      }),
     );
 
     res.json(eventsWithAttendees);
@@ -55,7 +55,11 @@ export const createPastEvent = async (req, res) => {
       videos,
       activities: activities?.split(",").map((a) => a.trim()) || [],
       impact,
-      attendees: attendees ? parseInt(attendees) : 0,
+      // CORRECT
+      attendeeCount: attendees ? parseInt(attendees) : 0,
+
+      // ALWAYS ARRAY
+      attendees: [],
       highlights: highlights?.split(",").map((h) => h.trim()) || [],
       testimonials: testimonials ? JSON.parse(testimonials) : [],
       category,
@@ -103,7 +107,7 @@ export const updatePastEvent = async (req, res) => {
           ? activities.split(",").map((a) => a.trim())
           : [],
       impact,
-      attendees: attendees ? parseInt(attendees) : 0,
+      attendeeCount: attendees ? parseInt(attendees) : 0,
       highlights:
         typeof highlights === "string"
           ? highlights.split(",").map((h) => h.trim())
@@ -134,7 +138,7 @@ export const updatePastEvent = async (req, res) => {
     const pastEvent = await PastEvent.findByIdAndUpdate(
       req.params.id,
       updateData,
-      { new: true }
+      { new: true },
     );
 
     res.json(pastEvent);
