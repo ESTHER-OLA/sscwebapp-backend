@@ -28,21 +28,57 @@ export const createOfficer = async (req, res) => {
 };
 
 // Update officer
+
 export const updateOfficer = async (req, res) => {
   try {
     const { name, position, bio, type } = req.body;
-    const updateData = { name, position, bio, type };
 
+    if (!["bot", "principal"].includes(type)) {
+      return res.status(400).json({
+        message: "Invalid officer type",
+      });
+    }
+
+    const updateData = {
+      name,
+      position,
+      bio,
+      type,
+    };
+
+    // Only update the image if a new image was uploaded
     if (req.file) {
       updateData.image = req.file.path;
     }
 
-    const officer = await Officer.findByIdAndUpdate(req.params.id, updateData, {
-      new: true,
+    const officer = await Officer.findByIdAndUpdate(
+      req.params.id,
+      updateData,
+      {
+        new: true,
+        runValidators: true,
+      }
+    );
+
+    if (!officer) {
+      return res.status(404).json({
+        message: "Officer not found",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Officer updated successfully",
+      officer,
     });
-    res.json(officer);
   } catch (error) {
-    res.status(500).json({ message: "Server error", error: error.message });
+    console.error("Update officer error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to update officer",
+      error: error.message,
+    });
   }
 };
 

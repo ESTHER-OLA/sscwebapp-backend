@@ -60,3 +60,28 @@ export const uploadPastQuote = multer({
 // export const uploadPastEventVideo = multer({
 //   storage: createVideoStorage("ssc_events/past/videos"),
 // });
+
+// Dynamic Cloudinary storage for officer updates
+const officerUpdateStorage = new CloudinaryStorage({
+  cloudinary,
+  params: async (req, file) => {
+    const type = req.headers["x-officer-type"];
+
+    const folder =
+      type === "principal"
+        ? "ssc_officers/principal"
+        : "ssc_officers/bot";
+
+    return {
+      folder,
+      allowed_formats: ["jpg", "jpeg", "png"],
+      transformation: [
+        { width: 800, height: 800, crop: "limit" },
+      ],
+    };
+  },
+});
+
+export const uploadOfficerUpdate = multer({
+  storage: officerUpdateStorage,
+});

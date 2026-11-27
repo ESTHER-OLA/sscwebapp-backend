@@ -10,6 +10,7 @@ import { authenticateToken } from "../middleware/authMiddleware.js";
 import {
   uploadOfficerBot,
   uploadOfficerPrincipal,
+  uploadOfficerUpdate,
 } from "../utils/cloudinary.js";
 
 const router = express.Router();
@@ -30,7 +31,14 @@ router.post(
 );
 
 // PUT officer
-router.put("/:id", authenticateToken, updateOfficer);
+
+// PUT officer with dynamic Cloudinary upload
+router.put(
+  "/:id",
+  authenticateToken,
+  uploadOfficerUpdate.single("image"),
+  updateOfficer
+);
 
 // DELETE officer
 router.delete("/:id", authenticateToken, deleteOfficer);
