@@ -1,7 +1,7 @@
 import Admin from "../models/Admin.js";
 import Officer from "../models/Officer.js";
 import Event from "../models/Event.js";
-import CommunityMember from "../models/CommunityMember.js";
+import CommunityMember from "../models/community.js";
 import Quote from "../models/Quote.js";
 
 const TIME_ZONE = "Africa/Lagos";
