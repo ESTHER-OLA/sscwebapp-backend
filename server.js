@@ -4,6 +4,7 @@ import express from "express";
 import mongoose from "mongoose";
 import cors from "cors";
 
+//route and controller imports
 import authRoutes from "./routes/authRoutes.js";
 import officerRoutes from "./routes/officerRoutes.js";
 import eventRoutes from "./routes/eventRoutes.js";
@@ -27,7 +28,7 @@ const MONGODB_URI = process.env.MONGODB_URI;
 mongoose
   .connect(MONGODB_URI)
   .then(async () => {
-    console.log("MongoDB connected");
+    console.log("MongoDB connected: ACTIVE");
 
     await moveExpiredEvents();
 

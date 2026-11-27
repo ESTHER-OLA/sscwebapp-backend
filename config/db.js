@@ -1,12 +1,15 @@
-import mongoose from "mongoose";
+import { connect } from "mongoose";
 
 const connectDB = async () => {
   try {
-    await mongoose.connect(process.env.MONGODB_URI);
-    console.log("MongoDB Connected");
-  } catch (err) {
-    console.error("MongoDB connection failed:", err.message);
-    process.exit(1);
+    const connection = await connect(process.env.MONGODB_URI, {
+      dbName: "sscwebapp",
+    });
+
+    console.log(`MongoDB connected: ${connection.connection.host}`);
+  } catch (error) {
+    console.error(`MongoDB connection failed: ${error.message}`);
+    process.exist(1);
   }
 };
 
