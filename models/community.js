@@ -2,7 +2,8 @@ import mongoose from "mongoose";
 
 const communityMemberSchema = new mongoose.Schema(
   {
-    name: { type: String, required: true },
+    firstName: { type: String, required: true },
+    lastName: { type: String, required: true },
     email: { type: String, required: true, unique: true },
     role: { type: String, default: "admin" },
     phone: { type: String, required: true },
