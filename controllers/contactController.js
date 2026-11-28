@@ -2,7 +2,7 @@
 import ContactMessage from "../models/ContactMessage.js";
 import transporter from "../config/mailer.js";
 
-// Escape user-submitted content before inserting it into HTML.
+// Escape user-submitted content before inserting it into HTML here.
 const escapeHTML = (value = "") =>
   String(value).replace(/[&<>"']/g, (character) => {
     const entities = {
