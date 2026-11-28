@@ -1,7 +1,7 @@
 
 import mongoose from "mongoose";
 
-const contactMessageSchema = new mongoose.Schema(
+const ContactMessageSchema = new mongoose.Schema(
   {
     name: {
       type: String,
@@ -51,6 +51,6 @@ const contactMessageSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-contactMessageSchema.index({ status: 1, createdAt: -1 });
+ContactMessageSchema.index({ status: 1, createdAt: -1 });
 
-export default mongoose.model("ContactMessage", contactMessageSchema);
+export default mongoose.model("ContactMessage", ContactMessageSchema);
