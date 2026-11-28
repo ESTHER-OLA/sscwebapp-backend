@@ -63,10 +63,19 @@ export const getRegistrations = async (req, res) => {
 // Get registrations for one event
 export const getEventRegistrations = async (req, res) => {
   try {
+    const { id } = req.params;
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({
+        message: "Invalid event ID",
+      });
+    }
+
     const registrations = await Registration.find({
-      eventId: req.params.id,
+      eventId: id,
     }).sort({ registrationDate: -1 });
-    res.json(registrations);
+
+    res.status(200).json(registrations);
   } catch (error) {
     res.status(500).json({ message: error.message });
   }
@@ -75,7 +84,15 @@ export const getEventRegistrations = async (req, res) => {
 // Export registrations as CSV
 export const exportRegistrations = async (req, res) => {
   try {
-    const registrations = await Registration.find({ eventId: req.params.id })
+    const { id } = req.params;
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({
+        message: "Invalid event ID",
+      });
+    }
+
+    const registrations = await Registration.find({ eventId: id })
       .populate("eventId", "title date location")
       .sort({ registrationDate: -1 });
 
