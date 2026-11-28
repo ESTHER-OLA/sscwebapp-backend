@@ -1,5 +1,6 @@
 import Event from "../models/Event.js";
 import Registration from "../models/Registration.js";
+import mongoose from "mongoose";
 
 // Register attendee for an event
 export const createRegistration = async (req, res) => {
