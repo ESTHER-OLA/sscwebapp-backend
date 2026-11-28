@@ -52,6 +52,7 @@ const startServer = async () => {
       { default: pastEventRoutes },
       { default: communityRoutes },
       { default: dashboardRoutes },
+      { default: contactRoutes },
     ] = await Promise.all([
       import("./routes/authRoutes.js"),
       import("./routes/officerRoutes.js"),
@@ -61,6 +62,7 @@ const startServer = async () => {
       import("./routes/pastEventRoutes.js"),
       import("./routes/communityRoutes.js"),
       import("./routes/dashboardRoutes.js"),
+      import("./routes/contactRoutes.js"),
     ]);
 
     // 4. Register routes
@@ -72,6 +74,7 @@ const startServer = async () => {
     app.use("/api/past-events", pastEventRoutes);
     app.use("/api/community", communityRoutes);
     app.use("/api/dashboard-stats", dashboardRoutes);
+    app.use("/api/contact", contactRoutes);
 
     // 5. Run existing event migration
     await moveExpiredEvents();
