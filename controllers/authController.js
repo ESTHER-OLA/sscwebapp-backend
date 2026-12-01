@@ -2,21 +2,9 @@ import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import fetch from "node-fetch";
 import Admin from "../models/Admin.js";
-import nodemailer from "nodemailer";
 import { randomInt } from "crypto";
 import SecurityAudit from "../models/SecurityAudit.js";
-
-// Email transporter
-const transporter = nodemailer.createTransport({
-  host: process.env.SMTP_HOST,
-  port: Number(process.env.SMTP_PORT || 587),
-  secure: Number(process.env.SMTP_PORT) === 465,
-  auth: {
-    user: process.env.SMTP_USER,
-    pass: process.env.SMTP_PASS,
-  },
-});
-
+import sendEmail from "../config/mailer.js";
 
 const OTP_MAX_ATTEMPTS = 5;
 const OTP_MAX_RESENDS = 3;
@@ -102,19 +90,18 @@ export const registerAdmin = async (req, res) => {
     await admin.save();
 
     try {
-      await transporter.sendMail({
-        from: process.env.SMTP_FROM || process.env.SMTP_USER,
+      await sendEmail({
         to: process.env.ADMIN_VERIFICATION_EMAIL,
         subject: "New Admin Account Verification",
         text: `A new admin account registration requires verification.
-
-Name: ${name}
-Email: ${normalizedEmail}
-
-Verification OTP: ${otp}
-
-This OTP expires in 10 minutes.
-Do not share this code with anyone except the person whose account you intend to approve.`,
+      
+      Name: ${name}
+      Email: ${normalizedEmail}
+      
+      Verification OTP: ${otp}
+      
+      This OTP expires in 10 minutes.
+      Do not share this code with anyone except the person whose account you intend to approve.`,
       });
     } catch (emailError) {
       // Remove the pending account if the OTP email could not be sent.

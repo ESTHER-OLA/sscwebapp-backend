@@ -1,17 +1,36 @@
 
-import nodemailer from "nodemailer";
+import { Resend } from "resend";
 
-const transporter = nodemailer.createTransport({
-  host: process.env.SMTP_HOST || "smtp.gmail.com",
-  port: Number(process.env.SMTP_PORT || 587),
-  secure: Number(process.env.SMTP_PORT) === 465,
-  auth: {
-    user: process.env.SMTP_USER,
-    pass: process.env.SMTP_PASS,
-  },
-  connectionTimeout: 10000,
-  greetingTimeout: 10000,
-  socketTimeout: 15000,
-});
+if (!process.env.RESEND_API_KEY) {
+  throw new Error("RESEND_API_KEY is not configured");
+}
 
-export default transporter;
+const resend = new Resend(process.env.RESEND_API_KEY);
+
+const sendEmail = async ({
+  to,
+  subject,
+  text,
+  html,
+  replyTo,
+}) => {
+  const { data, error } = await resend.emails.send({
+    from: process.env.RESEND_FROM_EMAIL,
+    to,
+    subject,
+    text,
+    html,
+    ...(replyTo ? { replyTo } : {}),
+  });
+
+  if (error) {
+    console.error("Resend email error:", error);
+    throw new Error(error.message || "Email delivery failed");
+  }
+
+  console.log("Email accepted by Resend:", data?.id);
+
+  return data;
+};
+
+export default sendEmail;

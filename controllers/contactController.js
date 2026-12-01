@@ -1,5 +1,5 @@
 import ContactMessage from "../models/Contact.js";
-import transporter from "../config/mailer.js";
+import sendEmail from "../config/mailer.js";
 
 // Escape user-submitted content before inserting it into HTML here.
 const escapeHTML = (value = "") =>
@@ -112,8 +112,7 @@ console.log("Incoming contact message:", {
           "<br>"
         );
 
-        await transporter.sendMail({
-          from: `"SSC Website" <${process.env.SMTP_FROM}>`,
+        await sendEmail({
           to: process.env.CONTACT_RECEIVER_EMAIL,
           replyTo: contactMessage.email,
           subject: `New SSC Enquiry: ${contactMessage.subject}`,
@@ -230,12 +229,12 @@ console.log("Incoming contact message:", {
           `,
         });  
         emailNotificationSent = true;
-        console.log("SSC contact notification email sent successfully.");
+        console.log("SSC contact notification accepted by Resend.");
       } catch (emailError) {
         emailNotificationError =
           emailError.message?.slice(0, 500) || "Email delivery failed";
 
-        console.error("SSC contact email delivery failed:", emailError);
+        console.error("SSC Resend notification failed:", emailError);
       }
 
       // Record the Gmail delivery result in MongoDB.
