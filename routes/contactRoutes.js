@@ -11,10 +11,10 @@ import { authenticateToken } from "../middleware/authMiddleware.js";
 
 const router = express.Router();
 
-// Public website: submit a message
+// Public website: submit a message endpoint
 router.post("/", submitContactMessage);
 
-// Admin dashboard: all routes below require authentication
+// Admin dashboard: all routes below require authentication endpoint
 router.get("/", authenticateToken, getContactMessages);
 router.get("/:id", authenticateToken, getContactMessageById);
 router.patch("/:id/status", authenticateToken, updateContactMessageStatus);
