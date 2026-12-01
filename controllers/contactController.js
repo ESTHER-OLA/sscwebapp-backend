@@ -1,4 +1,3 @@
-
 import ContactMessage from "../models/Contact.js";
 import transporter from "../config/mailer.js";
 
@@ -67,6 +66,13 @@ export const submitContactMessage = async (req, res) => {
       subject: subject.trim(),
       message: message.trim(),
     };
+
+    console.log("CONTACT CONTROLLER REACHED");
+console.log("Incoming contact message:", {
+  name: contactMessage.name,
+  email: contactMessage.email,
+  subject: contactMessage.subject,
+});
     
     // Track the result of each delivery channel.
     let savedContactMessage = null;
@@ -87,6 +93,11 @@ export const submitContactMessage = async (req, res) => {
     
       console.error("Contact message database delivery failed:", dbError);
     }
+
+    console.log("DATABASE RESULT:", {
+      databaseSaved,
+      databaseError,
+    });
     
     // CHANNEL 2: Send the email notification to the admin's Gmail.
     try {
@@ -261,13 +272,20 @@ ${contactMessage.message}
         },
       });
     }
-    
+    console.log("GMAIL RESULT:", {
+      emailNotificationSent,
+      emailNotificationError,
+    });
     // FAILURE: Neither the database nor Gmail received the message.
     console.error("Contact submission failed on both delivery channels.", {
       databaseError,
       emailNotificationError,
     });
     
+    console.log("FINAL CONTACT SUBMISSION RESULT:", {
+      databaseSaved,
+      emailNotificationSent,
+    });
     return res.status(500).json({
       success: false,
       message: "We couldn't deliver your message. Please try again later.",
