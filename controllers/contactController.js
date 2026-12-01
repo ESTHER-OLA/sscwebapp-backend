@@ -1,5 +1,5 @@
 
-import ContactMessage from "../models/ContactMessage.js";
+import ContactMessage from "../models/Contact.js";
 import transporter from "../config/mailer.js";
 
 // Escape user-submitted content before inserting it into HTML here.
