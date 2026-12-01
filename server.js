@@ -2,7 +2,7 @@
 import "./config/env.js";
 
 import express from "express";
-import mongoose from "mongoose";
+import connectDB from "./config/db.js";
 import cors from "cors";
 import { connectRedis } from "./config/redis.js";
 
@@ -31,12 +31,7 @@ const MONGODB_URI = process.env.MONGODB_URI;
 const startServer = async () => {
   try {
     // 1. Connect MongoDB
-    if (!MONGODB_URI) {
-      throw new Error("MONGODB_URI is not configured");
-    }
-
-    await mongoose.connect(MONGODB_URI);
-    console.log("MongoDB connected successfully");
+    await connectDB();
 
     // 2. Connect Redis BEFORE importing routes
     await connectRedis();
