@@ -200,25 +200,39 @@ ${contactMessage.message}
       });
 
       emailNotificationSent = true;
-    } catch (emailError) {
-      console.error("SSC contact email delivery failed:", emailError);
-
-      emailNotificationError =
-        emailError.message?.slice(0, 500) || "Email delivery failed";
-    }
-
-    contactMessage.emailNotificationSent = emailNotificationSent;
-    contactMessage.emailNotificationError = emailNotificationError;
-    await contactMessage.save();
-
-    return res.status(201).json({
-      success: true,
-      message: "Thank you for contacting SSC. Your message has been received.",
-      data: {
-        id: contactMessage._id,
-        emailNotificationSent,
-      },
-    });
+      console.log("SSC contact notification email sent successfully.");
+      } catch (emailError) {
+        console.error("SSC contact email delivery failed:", emailError);
+      
+        emailNotificationError =
+          emailError.message?.slice(0, 500) || "Email delivery failed";
+      }
+      
+      // Update email notification status without failing the contact submission.
+      try {
+        await ContactMessage.updateOne(
+          { _id: contactMessage._id },
+          {
+            $set: {
+              emailNotificationSent,
+              emailNotificationError,
+            },
+          }
+        );
+      } catch (updateError) {
+        console.error("Unable to update email notification status:", updateError);
+      }
+      
+      // The contact message is already saved.
+      // Return success even if the email notification fails.
+      return res.status(201).json({
+        success: true,
+        message: "Thank you for contacting SSC. Your message has been received.",
+        data: {
+          id: contactMessage._id,
+          emailNotificationSent,
+        },
+      });      
   } catch (error) {
     console.error("Submit contact message error:", error);
 
