@@ -99,152 +99,146 @@ console.log("Incoming contact message:", {
       databaseError,
     });
     
-    // CHANNEL 2: Send the email notification to the admin's Gmail.
-    try {
-      const safeName = escapeHTML(contactMessage.name);
-      const safeEmail = escapeHTML(contactMessage.email);
-      const safePhone = escapeHTML(contactMessage.phone || "Not provided");
-      const safeSubject = escapeHTML(contactMessage.subject);
-      const safeMessage = escapeHTML(contactMessage.message).replace(
-        /\r?\n/g,
-        "<br>"
-      );
     
-      await transporter.sendMail({
-        from: `"SSC Website" <${process.env.SMTP_FROM}>`,
-        to: process.env.CONTACT_RECEIVER_EMAIL,
-        replyTo: contactMessage.email,
-        subject: `New SSC Enquiry: ${contactMessage.subject}`,
-        text: `
-New contact message received from the SSC website.
-
-Database delivery status: ${
-  databaseSaved
-    ? "Successfully saved to admin inbox"
-    : `FAILED: ${databaseError}`
-}
-
-Name: ${contactMessage.name}
-Email: ${contactMessage.email}
-Phone: ${contactMessage.phone || "Not provided"}
-Subject: ${contactMessage.subject}
-
-Message:
-${contactMessage.message}
-        `,
-        html: `
-          <!DOCTYPE html>
-          <html>
-          <head>
-            <meta charset="UTF-8" />
-            <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-            <title>New SSC Contact Message</title>
-          </head>
-          <body style="margin:0; padding:30px 12px; background:#f4f2f8; font-family:Arial,Helvetica,sans-serif; color:#333;">
-            <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
-              <tr>
-                <td align="center">
-                  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0"
-                    style="max-width:620px; background:#ffffff; border-radius:12px; overflow:hidden;">
-
-                    <tr>
-                      <td style="padding:30px 32px; background:#43246b; text-align:center;">
-                        <div style="font-size:13px; letter-spacing:3px; font-weight:bold; color:#ffc45c;">
-                          SWEET SAVOUR CONNECT
-                        </div>
-                        <h1 style="margin:15px 0 5px; font-size:25px; color:#ffffff;">
-                          New Contact Message
-                        </h1>
-                        <p style="margin:0; color:#eee6f8; font-size:14px;">
-                          A visitor has contacted SSC through your website.
-                        </p>
-                      </td>
-                    </tr>
-
-                    <tr>
-                      <td style="padding:30px 32px 15px;">
-                        <p style="margin:0 0 8px; color:#777; font-size:13px;">
-                          MESSAGE SUBJECT
-                        </p>
-                        <h2 style="margin:0; color:#43246b; font-size:21px;">
-                          ${safeSubject}
-                        </h2>
-                      </td>
-                    </tr>
-
-                    <tr>
-                      <td style="padding:10px 32px 20px;">
-                        <table role="presentation" width="100%" cellspacing="0" cellpadding="0"
-                          style="background:#faf8fc; border:1px solid #eee8f4; border-radius:8px;">
-                          <tr>
-                            <td style="padding:16px 18px;">
-                              <p style="margin:0 0 5px; color:#888; font-size:12px;">FULL NAME</p>
-                              <p style="margin:0; color:#333; font-size:15px; font-weight:bold;">${safeName}</p>
-                            </td>
-                          </tr>
-                          <tr>
-                            <td style="padding:0 18px 16px;">
-                              <p style="margin:0 0 5px; color:#888; font-size:12px;">EMAIL ADDRESS</p>
-                              <p style="margin:0; font-size:15px;">
-                                <a href="mailto:${safeEmail}" style="color:#43246b; text-decoration:none;">${safeEmail}</a>
-                              </p>
-                            </td>
-                          </tr>
-                          <tr>
-                            <td style="padding:0 18px 16px;">
-                              <p style="margin:0 0 5px; color:#888; font-size:12px;">PHONE NUMBER</p>
-                              <p style="margin:0; color:#333; font-size:15px;">${safePhone}</p>
-                            </td>
-                          </tr>
-                        </table>
-                      </td>
-                    </tr>
-
-                    <tr>
-                      <td style="padding:0 32px 30px;">
-                        <p style="margin:0 0 12px; color:#888; font-size:12px; letter-spacing:1px;">
-                          MESSAGE
-                        </p>
-                        <div style="padding:20px; background:#fffaf2; border-left:4px solid #f49a32; border-radius:4px; color:#444; font-size:15px; line-height:1.8;">
-                          ${safeMessage}
-                        </div>
-                        <p style="margin:22px 0 0; font-size:13px; color:#777;">
-                          You can reply directly to this email to respond to ${safeName}.
-                        </p>
-                      </td>
-                    </tr>
-
-                    <tr>
-                      <td style="padding:20px 30px; background:#f7f5fa; text-align:center;">
-                        <p style="margin:0; color:#777; font-size:12px;">
-                          This notification was generated by the SSC website contact form.
-                        </p>
-                        <p style="margin:7px 0 0; color:#43246b; font-size:12px; font-weight:bold;">
-                          Sweet Savour Connect
-                        </p>
-                      </td>
-                    </tr>
-
-                  </table>
-                </td>
-              </tr>
-            </table>
-          </body>
-          </html>
-        `,
-      });
-    
-      emailNotificationSent = true;
-      console.log("SSC contact notification email sent successfully.");
-    } catch (emailError) {
-      emailNotificationError =
-        emailError.message?.slice(0, 500) || "Email delivery failed";
-    
-      console.error("SSC contact email delivery failed:", emailError);
-    }
-    
-    // Update the admin inbox record with the Gmail delivery result.
+    // CHANNEL 2: Attempt to send the email notification to the admin's Gmail.
     if (databaseSaved) {
+      try {
+        const safeName = escapeHTML(contactMessage.name);
+        const safeEmail = escapeHTML(contactMessage.email);
+        const safePhone = escapeHTML(contactMessage.phone || "Not provided");
+        const safeSubject = escapeHTML(contactMessage.subject);
+        const safeMessage = escapeHTML(contactMessage.message).replace(
+          /\r?\n/g,
+          "<br>"
+        );
+
+        await transporter.sendMail({
+          from: `"SSC Website" <${process.env.SMTP_FROM}>`,
+          to: process.env.CONTACT_RECEIVER_EMAIL,
+          replyTo: contactMessage.email,
+          subject: `New SSC Enquiry: ${contactMessage.subject}`,
+          text: `
+  New contact message received from the SSC website.
+  
+  Name: ${contactMessage.name}
+  Email: ${contactMessage.email}
+  Phone: ${contactMessage.phone || "Not provided"}
+  Subject: ${contactMessage.subject}
+  
+  Message:
+  ${contactMessage.message}
+          `,
+          html: `
+            <!DOCTYPE html>
+            <html>
+            <head>
+              <meta charset="UTF-8" />
+              <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+              <title>New SSC Contact Message</title>
+            </head>
+            <body style="margin:0; padding:30px 12px; background:#f4f2f8; font-family:Arial,Helvetica,sans-serif; color:#333;">
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+                <tr>
+                  <td align="center">
+                    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0"
+                      style="max-width:620px; background:#ffffff; border-radius:12px; overflow:hidden;">
+  
+                      <tr>
+                        <td style="padding:30px 32px; background:#43246b; text-align:center;">
+                          <div style="font-size:13px; letter-spacing:3px; font-weight:bold; color:#ffc45c;">
+                            SWEET SAVOUR CONNECT
+                          </div>
+                          <h1 style="margin:15px 0 5px; font-size:25px; color:#ffffff;">
+                            New Contact Message
+                          </h1>
+                          <p style="margin:0; color:#eee6f8; font-size:14px;">
+                            A visitor has contacted SSC through your website.
+                          </p>
+                        </td>
+                      </tr>
+  
+                      <tr>
+                        <td style="padding:30px 32px 15px;">
+                          <p style="margin:0 0 8px; color:#777; font-size:13px;">
+                            MESSAGE SUBJECT
+                          </p>
+                          <h2 style="margin:0; color:#43246b; font-size:21px;">
+                            ${safeSubject}
+                          </h2>
+                        </td>
+                      </tr>
+  
+                      <tr>
+                        <td style="padding:10px 32px 20px;">
+                          <table role="presentation" width="100%" cellspacing="0" cellpadding="0"
+                            style="background:#faf8fc; border:1px solid #eee8f4; border-radius:8px;">
+                            <tr>
+                              <td style="padding:16px 18px;">
+                                <p style="margin:0 0 5px; color:#888; font-size:12px;">FULL NAME</p>
+                                <p style="margin:0; color:#333; font-size:15px; font-weight:bold;">${safeName}</p>
+                              </td>
+                            </tr>
+                            <tr>
+                              <td style="padding:0 18px 16px;">
+                                <p style="margin:0 0 5px; color:#888; font-size:12px;">EMAIL ADDRESS</p>
+                                <p style="margin:0; font-size:15px;">
+                                  <a href="mailto:${safeEmail}" style="color:#43246b; text-decoration:none;">${safeEmail}</a>
+                                </p>
+                              </td>
+                            </tr>
+                            <tr>
+                              <td style="padding:0 18px 16px;">
+                                <p style="margin:0 0 5px; color:#888; font-size:12px;">PHONE NUMBER</p>
+                                <p style="margin:0; color:#333; font-size:15px;">${safePhone}</p>
+                              </td>
+                            </tr>
+                          </table>
+                        </td>
+                      </tr>
+  
+                      <tr>
+                        <td style="padding:0 32px 30px;">
+                          <p style="margin:0 0 12px; color:#888; font-size:12px; letter-spacing:1px;">
+                            MESSAGE
+                          </p>
+                          <div style="padding:20px; background:#fffaf2; border-left:4px solid #f49a32; border-radius:4px; color:#444; font-size:15px; line-height:1.8;">
+                            ${safeMessage}
+                          </div>
+                          <p style="margin:22px 0 0; font-size:13px; color:#777;">
+                            You can reply directly to this email to respond to ${safeName}.
+                          </p>
+                        </td>
+                      </tr>
+  
+                      <tr>
+                        <td style="padding:20px 30px; background:#f7f5fa; text-align:center;">
+                          <p style="margin:0; color:#777; font-size:12px;">
+                            This notification was generated by the SSC website contact form.
+                          </p>
+                          <p style="margin:7px 0 0; color:#43246b; font-size:12px; font-weight:bold;">
+                            Sweet Savour Connect
+                          </p>
+                        </td>
+                      </tr>
+  
+                    </table>
+                  </td>
+                </tr>
+              </table>
+            </body>
+            </html>
+          `,
+        });  
+        emailNotificationSent = true;
+        console.log("SSC contact notification email sent successfully.");
+      } catch (emailError) {
+        emailNotificationError =
+          emailError.message?.slice(0, 500) || "Email delivery failed";
+
+        console.error("SSC contact email delivery failed:", emailError);
+      }
+
+      // Record the Gmail delivery result in MongoDB.
       try {
         await ContactMessage.updateOne(
           { _id: savedContactMessage._id },
@@ -259,36 +253,37 @@ ${contactMessage.message}
         console.error("Unable to update email notification status:", updateError);
       }
     }
-    
-    // SUCCESS: At least one delivery channel worked.
+
+    console.log("FINAL CONTACT SUBMISSION RESULT:", {
+      databaseSaved,
+      emailNotificationSent,
+      emailNotificationError,
+    });
+
+    // SUCCESS: MongoDB or Gmail received the message.
     if (databaseSaved || emailNotificationSent) {
       return res.status(201).json({
         success: true,
-        message: "Thank you for contacting SSC. Your message has been received.",
+        message: databaseSaved
+          ? "Thank you for contacting SSC. Your message has been received successfully."
+          : "Your message was received, but we could not save it to our admin inbox.",
         data: {
           id: savedContactMessage?._id || null,
           databaseSaved,
           emailNotificationSent,
+          emailNotificationError,
         },
       });
     }
-    console.log("GMAIL RESULT:", {
-      emailNotificationSent,
-      emailNotificationError,
-    });
-    // FAILURE: Neither the database nor Gmail received the message.
-    console.error("Contact submission failed on both delivery channels.", {
-      databaseError,
-      emailNotificationError,
-    });
-    
-    console.log("FINAL CONTACT SUBMISSION RESULT:", {
-      databaseSaved,
-      emailNotificationSent,
-    });
+
+    // FAILURE: Neither delivery channel received the message.
     return res.status(500).json({
       success: false,
       message: "We couldn't deliver your message. Please try again later.",
+      data: {
+        databaseSaved: false,
+        emailNotificationSent: false,
+      },
     });
   } catch (error) {
     console.error("Submit contact message error:", error);
