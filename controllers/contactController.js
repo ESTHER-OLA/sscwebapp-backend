@@ -59,18 +59,36 @@ export const submitContactMessage = async (req, res) => {
       });
     }
 
-    // Save the message first. The dashboard uses this database record.
-    const contactMessage = await ContactMessage.create({
+    // Prepare the message data for both delivery channels.
+    const contactMessage = {
       name: name.trim(),
       email: normalizedEmail,
       phone: phone?.trim() || "",
       subject: subject.trim(),
       message: message.trim(),
-    });
-
+    };
+    
+    // Track the result of each delivery channel.
+    let savedContactMessage = null;
+    let databaseSaved = false;
+    let databaseError = null;
+    
     let emailNotificationSent = false;
     let emailNotificationError = null;
-
+    
+    // CHANNEL 1: Save the message to MongoDB for the admin dashboard.
+    try {
+      savedContactMessage = await ContactMessage.create(contactMessage);
+      databaseSaved = true;
+    
+      console.log("Contact message saved to the admin inbox.");
+    } catch (dbError) {
+      databaseError = dbError.message || "Database delivery failed";
+    
+      console.error("Contact message database delivery failed:", dbError);
+    }
+    
+    // CHANNEL 2: Send the email notification to the admin's Gmail.
     try {
       const safeName = escapeHTML(contactMessage.name);
       const safeEmail = escapeHTML(contactMessage.email);
@@ -80,7 +98,7 @@ export const submitContactMessage = async (req, res) => {
         /\r?\n/g,
         "<br>"
       );
-
+    
       await transporter.sendMail({
         from: `"SSC Website" <${process.env.SMTP_FROM}>`,
         to: process.env.CONTACT_RECEIVER_EMAIL,
@@ -88,6 +106,12 @@ export const submitContactMessage = async (req, res) => {
         subject: `New SSC Enquiry: ${contactMessage.subject}`,
         text: `
 New contact message received from the SSC website.
+
+Database delivery status: ${
+  databaseSaved
+    ? "Successfully saved to admin inbox"
+    : `FAILED: ${databaseError}`
+}
 
 Name: ${contactMessage.name}
 Email: ${contactMessage.email}
@@ -198,20 +222,21 @@ ${contactMessage.message}
           </html>
         `,
       });
-
+    
       emailNotificationSent = true;
       console.log("SSC contact notification email sent successfully.");
-      } catch (emailError) {
-        console.error("SSC contact email delivery failed:", emailError);
-      
-        emailNotificationError =
-          emailError.message?.slice(0, 500) || "Email delivery failed";
-      }
-      
-      // Update email notification status without failing the contact submission.
+    } catch (emailError) {
+      emailNotificationError =
+        emailError.message?.slice(0, 500) || "Email delivery failed";
+    
+      console.error("SSC contact email delivery failed:", emailError);
+    }
+    
+    // Update the admin inbox record with the Gmail delivery result.
+    if (databaseSaved) {
       try {
         await ContactMessage.updateOne(
-          { _id: contactMessage._id },
+          { _id: savedContactMessage._id },
           {
             $set: {
               emailNotificationSent,
@@ -222,17 +247,31 @@ ${contactMessage.message}
       } catch (updateError) {
         console.error("Unable to update email notification status:", updateError);
       }
-      
-      // The contact message is already saved.
-      // Return success even if the email notification fails.
+    }
+    
+    // SUCCESS: At least one delivery channel worked.
+    if (databaseSaved || emailNotificationSent) {
       return res.status(201).json({
         success: true,
         message: "Thank you for contacting SSC. Your message has been received.",
         data: {
-          id: contactMessage._id,
+          id: savedContactMessage?._id || null,
+          databaseSaved,
           emailNotificationSent,
         },
-      });      
+      });
+    }
+    
+    // FAILURE: Neither the database nor Gmail received the message.
+    console.error("Contact submission failed on both delivery channels.", {
+      databaseError,
+      emailNotificationError,
+    });
+    
+    return res.status(500).json({
+      success: false,
+      message: "We couldn't deliver your message. Please try again later.",
+    });
   } catch (error) {
     console.error("Submit contact message error:", error);
 
