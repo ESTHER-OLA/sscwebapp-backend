@@ -19,10 +19,9 @@ const escapeHTML = (value = "") =>
 // PUBLIC: Submit a contact message
 export const submitContactMessage = async (req, res) => {
   try {
-    const { name, email, phone, subject, message, website } = req.body;
+    const { name, email, phone, subject, message, faxNumber } = req.body;
 
-    // Honeypot field: normal visitors should leave this empty.
-    if (website) {
+    if (faxNumber) {
       return res.status(400).json({
         success: false,
         message: "Unable to process your submission.",
