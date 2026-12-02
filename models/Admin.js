@@ -1,4 +1,3 @@
-
 import mongoose from "mongoose";
 
 const adminSchema = new mongoose.Schema(
@@ -57,7 +56,22 @@ const adminSchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
-
+    passwordResetOtpHash: {
+      type: String,
+      default: null,
+    },
+    passwordResetOtpExpiresAt: {
+      type: Date,
+      default: null,
+    },
+    passwordResetOtpAttempts: {
+      type: Number,
+      default: 0,
+    },
+    passwordResetOtpLastSentAt: {
+      type: Date,
+      default: null,
+    },
     lastLogin: {
       type: Date,
     },
@@ -70,23 +84,7 @@ const adminSchema = new mongoose.Schema(
       },
     ],
   },
-  passwordResetOtpHash: {
-    type: String,
-    default: null,
-  },
-  passwordResetOtpExpiresAt: {
-    type: Date,
-    default: null,
-  },
-  passwordResetOtpAttempts: {
-    type: Number,
-    default: 0,
-  },
-  passwordResetOtpLastSentAt: {
-    type: Date,
-    default: null,
-  },
-  { timestamps: true }
+  { timestamps: true },
 );
 
 export default mongoose.model("Admin", adminSchema);
