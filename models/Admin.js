@@ -70,6 +70,22 @@ const adminSchema = new mongoose.Schema(
       },
     ],
   },
+  passwordResetOtpHash: {
+    type: String,
+    default: null,
+  },
+  passwordResetOtpExpiresAt: {
+    type: Date,
+    default: null,
+  },
+  passwordResetOtpAttempts: {
+    type: Number,
+    default: 0,
+  },
+  passwordResetOtpLastSentAt: {
+    type: Date,
+    default: null,
+  },
   { timestamps: true }
 );
 

@@ -6,6 +6,8 @@ import {
   deleteAdmin,
   verifyAdminOTP,
   resendAdminOTP,
+  forgotAdminPassword,
+  resetAdminPassword,
 } from "../controllers/authController.js";
 import { authenticateToken } from "../middleware/authMiddleware.js";
 import {
@@ -23,5 +25,8 @@ router.post("/verify-otp", verifyOTPLimiter, verifyAdminOTP);
 router.post("/resend-otp", resendOTPLimiter, resendAdminOTP);
 router.put("/me", authenticateToken, updateAdmin);
 router.delete("/me", authenticateToken, deleteAdmin);
+// Password recovery
+router.post("/forgot-password", forgotAdminPassword);
+router.post("/reset-password", resetAdminPassword);
 
 export default router;

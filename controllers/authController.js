@@ -451,3 +451,271 @@ export const deleteAdmin = async (req, res) => {
     res.status(500).json({ message: "Server error", error: error.message });
   }
 };
+
+// Request password reset OTP
+export const forgotAdminPassword = async (req, res) => {
+  try {
+    const { email } = req.body;
+
+    if (!email || typeof email !== "string") {
+      return res.status(400).json({
+        message: "Please provide a valid email address.",
+      });
+    }
+
+    const normalizedEmail = email.trim().toLowerCase();
+
+    const admin = await Admin.findOne({
+      email: normalizedEmail,
+    });
+
+    // Use a generic response to avoid revealing registered email addresses.
+    const genericResponse = {
+      message:
+        "If an eligible account exists with this email, a password reset code will be sent.",
+    };
+
+    if (!admin || admin.isVerified === false) {
+      return res.status(200).json(genericResponse);
+    }
+
+    // Enforce a 60-second cooldown.
+    if (admin.passwordResetOtpLastSentAt) {
+      const elapsed =
+        Date.now() -
+        new Date(admin.passwordResetOtpLastSentAt).getTime();
+
+      const remaining = OTP_COOLDOWN - elapsed;
+
+      if (remaining > 0) {
+        return res.status(200).json(genericResponse);
+      }
+    }
+
+    // Generate a six-digit OTP.
+    const otp = randomInt(0, 1000000)
+      .toString()
+      .padStart(6, "0");
+
+    // Hash the OTP before storing it.
+    const otpHash = await bcrypt.hash(otp, 10);
+
+    admin.passwordResetOtpHash = otpHash;
+    admin.passwordResetOtpExpiresAt = new Date(
+      Date.now() + 10 * 60 * 1000
+    );
+    admin.passwordResetOtpAttempts = 0;
+    admin.passwordResetOtpLastSentAt = new Date();
+
+    await admin.save();
+
+    try {
+      await sendEmail({
+        to: admin.email,
+        subject: "Sweet Savour Connect - Password Reset Code",
+        text: `
+Hello ${admin.name},
+
+We received a request to reset your Sweet Savour Connect admin account password.
+
+Your password reset code is:
+
+${otp}
+
+This code expires in 10 minutes.
+
+If you did not request this password reset, please ignore this email. Your password will remain unchanged.
+
+For your security, do not share this code with anyone.
+
+Sweet Savour Connect Team
+        `,
+        html: `
+          <div style="font-family: Arial, sans-serif; max-width: 520px; margin: auto; padding: 24px; color: #30232D;">
+            <h2 style="color: #281326;">Password Reset Request</h2>
+
+            <p>Hello ${admin.name},</p>
+
+            <p>We received a request to reset your Sweet Savour Connect admin account password.</p>
+
+            <p>Your password reset code is:</p>
+
+            <div style="background: #F8EFE7; padding: 18px; text-align: center; border-radius: 8px; margin: 20px 0;">
+              <h1 style="letter-spacing: 8px; color: #A66B45; margin: 0;">
+                ${otp}
+              </h1>
+            </div>
+
+            <p>This code expires in <strong>10 minutes</strong>.</p>
+
+            <p>If you did not request this reset, you can safely ignore this email. Your password will remain unchanged.</p>
+
+            <p style="color: #827780; font-size: 13px;">
+              For your security, never share this code with anyone.
+            </p>
+
+            <p>Sweet Savour Connect Team</p>
+          </div>
+        `,
+      });
+    } catch (emailError) {
+      // Clear the OTP if email delivery fails.
+      admin.passwordResetOtpHash = null;
+      admin.passwordResetOtpExpiresAt = null;
+      admin.passwordResetOtpAttempts = 0;
+      admin.passwordResetOtpLastSentAt = null;
+
+      await admin.save();
+
+      console.error("Password reset email error:", emailError);
+
+      return res.status(500).json({
+        message: "Unable to send password reset code. Please try again.",
+      });
+    }
+
+    return res.status(200).json(genericResponse);
+  } catch (error) {
+    console.error("Forgot password error:", error);
+
+    return res.status(500).json({
+      message: "Unable to process your request. Please try again.",
+    });
+  }
+};
+
+// Verify OTP and reset admin password
+export const resetAdminPassword = async (req, res) => {
+  try {
+    const { email, otp, newPassword } = req.body;
+
+    if (!email || !otp || !newPassword) {
+      return res.status(400).json({
+        message: "Email, OTP and new password are required.",
+      });
+    }
+
+    if (!/^\d{6}$/.test(String(otp))) {
+      return res.status(400).json({
+        message: "Enter a valid six-digit OTP.",
+      });
+    }
+
+    if (typeof newPassword !== "string" || newPassword.length < 8) {
+      return res.status(400).json({
+        message: "Your new password must contain at least 8 characters.",
+      });
+    }
+
+    const admin = await Admin.findOne({
+      email: email.trim().toLowerCase(),
+    });
+
+    if (!admin || admin.isVerified === false) {
+      return res.status(400).json({
+        message: "Invalid or expired password reset request.",
+      });
+    }
+
+    if (
+      !admin.passwordResetOtpHash ||
+      !admin.passwordResetOtpExpiresAt
+    ) {
+      return res.status(400).json({
+        message: "No active password reset code. Please request a new one.",
+      });
+    }
+
+    if (admin.passwordResetOtpExpiresAt < new Date()) {
+      admin.passwordResetOtpHash = null;
+      admin.passwordResetOtpExpiresAt = null;
+      admin.passwordResetOtpAttempts = 0;
+      admin.passwordResetOtpLastSentAt = null;
+
+      await admin.save();
+
+      return res.status(400).json({
+        message: "Your reset code has expired. Please request a new one.",
+      });
+    }
+
+    // Limit incorrect OTP attempts.
+    if (admin.passwordResetOtpAttempts >= OTP_MAX_ATTEMPTS) {
+      admin.passwordResetOtpHash = null;
+      admin.passwordResetOtpExpiresAt = null;
+      admin.passwordResetOtpAttempts = 0;
+      admin.passwordResetOtpLastSentAt = null;
+
+      await admin.save();
+
+      return res.status(429).json({
+        message:
+          "Too many incorrect attempts. Please request a new password reset code.",
+      });
+    }
+
+    const isOTPValid = await bcrypt.compare(
+      String(otp),
+      admin.passwordResetOtpHash
+    );
+
+    if (!isOTPValid) {
+      admin.passwordResetOtpAttempts += 1;
+
+      const remainingAttempts =
+        OTP_MAX_ATTEMPTS - admin.passwordResetOtpAttempts;
+
+      if (remainingAttempts <= 0) {
+        admin.passwordResetOtpHash = null;
+        admin.passwordResetOtpExpiresAt = null;
+        admin.passwordResetOtpAttempts = 0;
+        admin.passwordResetOtpLastSentAt = null;
+
+        await admin.save();
+
+        return res.status(429).json({
+          message:
+            "You have exceeded the maximum attempts. Please request a new reset code.",
+          remainingAttempts: 0,
+        });
+      }
+
+      await admin.save();
+
+      return res.status(400).json({
+        message: "Incorrect password reset code.",
+        remainingAttempts,
+      });
+    }
+
+    // Hash the new password.
+    admin.password = await bcrypt.hash(newPassword, 12);
+
+    // Invalidate the OTP immediately after successful use.
+    admin.passwordResetOtpHash = null;
+    admin.passwordResetOtpExpiresAt = null;
+    admin.passwordResetOtpAttempts = 0;
+    admin.passwordResetOtpLastSentAt = null;
+
+    await admin.save();
+
+    // Record the password reset event.
+    await SecurityAudit.create({
+      email: admin.email,
+      event: "admin_password_reset",
+      reason: "Admin password successfully reset using email OTP",
+      ...getRequestDetails(req),
+    });
+
+    return res.status(200).json({
+      message:
+        "Your password has been reset successfully. You can now log in with your new password.",
+    });
+  } catch (error) {
+    console.error("Reset password error:", error);
+
+    return res.status(500).json({
+      message: "Unable to reset password. Please try again.",
+    });
+  }
+};
