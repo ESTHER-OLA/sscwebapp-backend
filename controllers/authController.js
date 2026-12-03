@@ -68,9 +68,7 @@ export const registerAdmin = async (req, res) => {
     const hashedPassword = await bcrypt.hash(password, 12);
 
     // Generate a six-digit OTP
-    const otp = randomInt(0, 1000000)
-      .toString()
-      .padStart(6, "0");
+    const otp = randomInt(0, 1000000).toString().padStart(6, "0");
 
     // Store only the hashed OTP
     const otpHash = await bcrypt.hash(otp, 10);
@@ -180,7 +178,7 @@ export const verifyAdminOTP = async (req, res) => {
         admin,
         req,
         "otp_attempt_limit_exceeded",
-        "Maximum incorrect OTP attempts exceeded"
+        "Maximum incorrect OTP attempts exceeded",
       );
 
       return res.status(429).json({
@@ -190,23 +188,19 @@ export const verifyAdminOTP = async (req, res) => {
       });
     }
 
-    const isOTPValid = await bcrypt.compare(
-      String(otp),
-      admin.otpHash
-    );
+    const isOTPValid = await bcrypt.compare(String(otp), admin.otpHash);
 
     if (!isOTPValid) {
       admin.otpAttempts += 1;
 
-      const remainingAttempts =
-        OTP_MAX_ATTEMPTS - admin.otpAttempts;
+      const remainingAttempts = OTP_MAX_ATTEMPTS - admin.otpAttempts;
 
       if (remainingAttempts <= 0) {
         await rejectPendingAdmin(
           admin,
           req,
           "otp_attempt_limit_exceeded",
-          "Maximum incorrect OTP attempts exceeded"
+          "Maximum incorrect OTP attempts exceeded",
         );
 
         return res.status(429).json({
@@ -245,7 +239,6 @@ export const verifyAdminOTP = async (req, res) => {
   }
 };
 
-
 export const resendAdminOTP = async (req, res) => {
   try {
     const { email } = req.body;
@@ -278,7 +271,7 @@ export const resendAdminOTP = async (req, res) => {
         admin,
         req,
         "otp_resend_limit_exceeded",
-        "Maximum OTP resend limit exceeded"
+        "Maximum OTP resend limit exceeded",
       );
 
       return res.status(429).json({
@@ -290,8 +283,7 @@ export const resendAdminOTP = async (req, res) => {
 
     // Enforce 60-second cooldown.
     if (admin.otpLastSentAt) {
-      const elapsed =
-        Date.now() - new Date(admin.otpLastSentAt).getTime();
+      const elapsed = Date.now() - new Date(admin.otpLastSentAt).getTime();
 
       const remaining = OTP_COOLDOWN - elapsed;
 
@@ -303,9 +295,7 @@ export const resendAdminOTP = async (req, res) => {
       }
     }
 
-    const otp = randomInt(0, 1000000)
-      .toString()
-      .padStart(6, "0");
+    const otp = randomInt(0, 1000000).toString().padStart(6, "0");
 
     const otpHash = await bcrypt.hash(otp, 10);
 
@@ -396,7 +386,7 @@ export const loginAdmin = async (req, res) => {
     const token = jwt.sign(
       { id: admin._id, email: admin.email },
       process.env.JWT_SECRET,
-      { expiresIn: "1d" }
+      { expiresIn: "1d" },
     );
 
     res.json({
@@ -415,7 +405,7 @@ export const loginAdmin = async (req, res) => {
     res.status(500).json({
       message: "Server error",
     });
-  } 
+  }
 };
 
 // Update own profile
@@ -482,8 +472,7 @@ export const forgotAdminPassword = async (req, res) => {
     // Enforce a 60-second cooldown.
     if (admin.passwordResetOtpLastSentAt) {
       const elapsed =
-        Date.now() -
-        new Date(admin.passwordResetOtpLastSentAt).getTime();
+        Date.now() - new Date(admin.passwordResetOtpLastSentAt).getTime();
 
       const remaining = OTP_COOLDOWN - elapsed;
 
@@ -493,17 +482,13 @@ export const forgotAdminPassword = async (req, res) => {
     }
 
     // Generate a six-digit OTP.
-    const otp = randomInt(0, 1000000)
-      .toString()
-      .padStart(6, "0");
+    const otp = randomInt(0, 1000000).toString().padStart(6, "0");
 
     // Hash the OTP before storing it.
     const otpHash = await bcrypt.hash(otp, 10);
 
     admin.passwordResetOtpHash = otpHash;
-    admin.passwordResetOtpExpiresAt = new Date(
-      Date.now() + 10 * 60 * 1000
-    );
+    admin.passwordResetOtpExpiresAt = new Date(Date.now() + 10 * 60 * 1000);
     admin.passwordResetOtpAttempts = 0;
     admin.passwordResetOtpLastSentAt = new Date();
 
@@ -567,7 +552,13 @@ Sweet Savour Connect Team
 
       await admin.save();
 
-      console.error("Password reset email error:", emailError);
+      console.error("Password reset email error:", {
+        message: emailError?.message,
+        name: emailError?.name,
+        statusCode: emailError?.statusCode,
+        response: emailError?.response,
+        cause: emailError?.cause,
+      });
 
       return res.status(500).json({
         message: "Unable to send password reset code. Please try again.",
@@ -617,10 +608,7 @@ export const resetAdminPassword = async (req, res) => {
       });
     }
 
-    if (
-      !admin.passwordResetOtpHash ||
-      !admin.passwordResetOtpExpiresAt
-    ) {
+    if (!admin.passwordResetOtpHash || !admin.passwordResetOtpExpiresAt) {
       return res.status(400).json({
         message: "No active password reset code. Please request a new one.",
       });
@@ -656,7 +644,7 @@ export const resetAdminPassword = async (req, res) => {
 
     const isOTPValid = await bcrypt.compare(
       String(otp),
-      admin.passwordResetOtpHash
+      admin.passwordResetOtpHash,
     );
 
     if (!isOTPValid) {
