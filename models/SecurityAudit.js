@@ -18,6 +18,7 @@ const securityAuditSchema = new mongoose.Schema(
       enum: [
         "otp_attempt_limit_exceeded",
         "otp_resend_limit_exceeded",
+        "admin_password_reset",
       ],
     },
 
@@ -46,13 +47,10 @@ const securityAuditSchema = new mongoose.Schema(
     expiresAt: {
       type: Date,
       default: () =>
-        new Date(
-          Date.now() +
-          AUDIT_RETENTION_DAYS * 24 * 60 * 60 * 1000
-        ),
+        new Date(Date.now() + AUDIT_RETENTION_DAYS * 24 * 60 * 60 * 1000),
     },
   },
-  { timestamps: true }
+  { timestamps: true },
 );
 
 // Expire records when expiresAt is reached.

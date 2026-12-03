@@ -5,6 +5,7 @@ import Admin from "../models/Admin.js";
 import { randomInt } from "crypto";
 import SecurityAudit from "../models/SecurityAudit.js";
 import sendEmail from "../config/mailer.js";
+import mongoose from "mongoose";
 
 const OTP_MAX_ATTEMPTS = 5;
 const OTP_MAX_RESENDS = 3;
@@ -299,18 +300,17 @@ export const resendAdminOTP = async (req, res) => {
 
     const otpHash = await bcrypt.hash(otp, 10);
 
-    await transporter.sendMail({
-      from: process.env.SMTP_FROM || process.env.SMTP_USER,
+    await sendEmail({
       to: process.env.ADMIN_VERIFICATION_EMAIL,
       subject: "Admin Account Verification - New OTP",
       text: `A new OTP has been requested.
-
-Name: ${admin.name}
-Email: ${admin.email}
-
-New verification OTP: ${otp}
-
-This OTP expires in 10 minutes.`,
+    
+    Name: ${admin.name}
+    Email: ${admin.email}
+    
+    New verification OTP: ${otp}
+    
+    This OTP expires in 10 minutes.`,
     });
 
     admin.otpHash = otpHash;
@@ -583,11 +583,16 @@ export const forgotAdminPassword = async (req, res) => {
 };
 
 // Verify OTP and reset admin password
+
 export const resetAdminPassword = async (req, res) => {
+  let session;
+
   try {
+    session = await mongoose.startSession();
     const { email, otp, newPassword } = req.body;
 
-    if (!email || !otp || !newPassword) {
+    // 1. Validate request
+    if (!email || typeof email !== "string" || !otp || !newPassword) {
       return res.status(400).json({
         message: "Email, OTP and new password are required.",
       });
@@ -605,112 +610,159 @@ export const resetAdminPassword = async (req, res) => {
       });
     }
 
-    const admin = await Admin.findOne({
-      email: email.trim().toLowerCase(),
-    });
+    const normalizedEmail = email.trim().toLowerCase();
 
-    if (!admin || admin.isVerified === false) {
-      return res.status(400).json({
-        message: "Invalid or expired password reset request.",
-      });
-    }
+    // 2. Prepare transaction result
+    let result = null;
 
-    if (!admin.passwordResetOtpHash || !admin.passwordResetOtpExpiresAt) {
-      return res.status(400).json({
-        message: "No active password reset code. Please request a new one.",
-      });
-    }
+    // 3. Start MongoDB transaction
+    await session.withTransaction(async () => {
+      const admin = await Admin.findOne({
+        email: normalizedEmail,
+      }).session(session);
 
-    if (admin.passwordResetOtpExpiresAt < new Date()) {
-      admin.passwordResetOtpHash = null;
-      admin.passwordResetOtpExpiresAt = null;
-      admin.passwordResetOtpAttempts = 0;
-      admin.passwordResetOtpLastSentAt = null;
+      if (!admin || admin.isVerified === false) {
+        result = {
+          status: 400,
+          message: "Invalid or expired password reset request.",
+        };
+        return;
+      }
 
-      await admin.save();
+      // Check active OTP
+      if (!admin.passwordResetOtpHash || !admin.passwordResetOtpExpiresAt) {
+        result = {
+          status: 400,
+          message: "No active password reset code. Please request a new one.",
+        };
+        return;
+      }
 
-      return res.status(400).json({
-        message: "Your reset code has expired. Please request a new one.",
-      });
-    }
-
-    // Limit incorrect OTP attempts.
-    if (admin.passwordResetOtpAttempts >= OTP_MAX_ATTEMPTS) {
-      admin.passwordResetOtpHash = null;
-      admin.passwordResetOtpExpiresAt = null;
-      admin.passwordResetOtpAttempts = 0;
-      admin.passwordResetOtpLastSentAt = null;
-
-      await admin.save();
-
-      return res.status(429).json({
-        message:
-          "Too many incorrect attempts. Please request a new password reset code.",
-      });
-    }
-
-    const isOTPValid = await bcrypt.compare(
-      String(otp),
-      admin.passwordResetOtpHash,
-    );
-
-    if (!isOTPValid) {
-      admin.passwordResetOtpAttempts += 1;
-
-      const remainingAttempts =
-        OTP_MAX_ATTEMPTS - admin.passwordResetOtpAttempts;
-
-      if (remainingAttempts <= 0) {
+      // Check expiration
+      if (admin.passwordResetOtpExpiresAt < new Date()) {
         admin.passwordResetOtpHash = null;
         admin.passwordResetOtpExpiresAt = null;
         admin.passwordResetOtpAttempts = 0;
         admin.passwordResetOtpLastSentAt = null;
 
-        await admin.save();
+        await admin.save({ session });
 
-        return res.status(429).json({
-          message:
-            "You have exceeded the maximum attempts. Please request a new reset code.",
-          remainingAttempts: 0,
-        });
+        result = {
+          status: 400,
+          message: "Your reset code has expired. Please request a new one.",
+        };
+        return;
       }
 
-      await admin.save();
+      // Check maximum attempts
+      if (admin.passwordResetOtpAttempts >= OTP_MAX_ATTEMPTS) {
+        admin.passwordResetOtpHash = null;
+        admin.passwordResetOtpExpiresAt = null;
+        admin.passwordResetOtpAttempts = 0;
+        admin.passwordResetOtpLastSentAt = null;
 
-      return res.status(400).json({
-        message: "Incorrect password reset code.",
-        remainingAttempts,
-      });
-    }
+        await admin.save({ session });
 
-    // Hash the new password.
-    admin.password = await bcrypt.hash(newPassword, 12);
+        result = {
+          status: 429,
+          message:
+            "Too many incorrect attempts. Please request a new password reset code.",
+        };
+        return;
+      }
 
-    // Invalidate the OTP immediately after successful use.
-    admin.passwordResetOtpHash = null;
-    admin.passwordResetOtpExpiresAt = null;
-    admin.passwordResetOtpAttempts = 0;
-    admin.passwordResetOtpLastSentAt = null;
+      // 4. Verify OTP
+      const isOTPValid = await bcrypt.compare(
+        String(otp),
+        admin.passwordResetOtpHash,
+      );
 
-    await admin.save();
+      if (!isOTPValid) {
+        admin.passwordResetOtpAttempts += 1;
 
-    // Record the password reset event.
-    await SecurityAudit.create({
-      email: admin.email,
-      event: "admin_password_reset",
-      reason: "Admin password successfully reset using email OTP",
-      ...getRequestDetails(req),
+        const remainingAttempts =
+          OTP_MAX_ATTEMPTS - admin.passwordResetOtpAttempts;
+
+        if (remainingAttempts <= 0) {
+          admin.passwordResetOtpHash = null;
+          admin.passwordResetOtpExpiresAt = null;
+          admin.passwordResetOtpAttempts = 0;
+          admin.passwordResetOtpLastSentAt = null;
+
+          await admin.save({ session });
+
+          result = {
+            status: 429,
+            message:
+              "You have exceeded the maximum attempts. Please request a new reset code.",
+            remainingAttempts: 0,
+          };
+
+          return;
+        }
+
+        await admin.save({ session });
+
+        result = {
+          status: 400,
+          message: "Incorrect password reset code.",
+          remainingAttempts,
+        };
+
+        return;
+      }
+
+      // 5. Hash new password
+      const hashedPassword = await bcrypt.hash(newPassword, 12);
+
+      admin.password = hashedPassword;
+
+      // 6. Invalidate OTP
+      admin.passwordResetOtpHash = null;
+      admin.passwordResetOtpExpiresAt = null;
+      admin.passwordResetOtpAttempts = 0;
+      admin.passwordResetOtpLastSentAt = null;
+
+      // 7. Save password and OTP changes inside transaction
+      await admin.save({ session });
+
+      // 8. Record security audit inside SAME transaction
+      await SecurityAudit.create(
+        [
+          {
+            email: admin.email,
+            event: "admin_password_reset",
+            reason: "Admin password successfully reset using email OTP",
+            ...getRequestDetails(req),
+          },
+        ],
+        { session },
+      );
+
+      // 9. Mark transaction as successful
+      result = {
+        status: 200,
+        message:
+          "Your password has been reset successfully. You can now log in with your new password.",
+      };
     });
 
-    return res.status(200).json({
-      message:
-        "Your password has been reset successfully. You can now log in with your new password.",
+    // 10. Send response after transaction commits
+    return res.status(result.status).json({
+      message: result.message,
+      ...(result.remainingAttempts !== undefined && {
+        remainingAttempts: result.remainingAttempts,
+      }),
     });
   } catch (error) {
-    console.error("Reset password error:", error);
+    console.error("Reset password transaction error:", error);
 
     return res.status(500).json({
       message: "Unable to reset password. Please try again.",
     });
+  } finally {
+    if (session) {
+      await session.endSession();
+    }
   }
 };
