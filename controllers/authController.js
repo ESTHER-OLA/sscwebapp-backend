@@ -452,6 +452,11 @@ export const forgotAdminPassword = async (req, res) => {
         message: "Please provide a valid email address.",
       });
     }
+    console.log("FORGOT PASSWORD ENDPOINT HIT");
+
+    console.log("REQUEST BODY:", {
+      email: req.body?.email,
+    });
 
     const normalizedEmail = email.trim().toLowerCase();
 
@@ -493,6 +498,8 @@ export const forgotAdminPassword = async (req, res) => {
     admin.passwordResetOtpLastSentAt = new Date();
 
     await admin.save();
+
+    console.log("ABOUT TO CALL RESEND");
 
     try {
       await sendEmail({
