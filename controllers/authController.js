@@ -550,27 +550,28 @@ Sweet Savour Connect Team
       admin.passwordResetOtpAttempts = 0;
       admin.passwordResetOtpLastSentAt = null;
 
-      await admin.save();
-
-      console.error("Password reset email error:", {
-        message: emailError?.message,
-        name: emailError?.name,
-        statusCode: emailError?.statusCode,
-        response: emailError?.response,
-        cause: emailError?.cause,
-      });
+      try {
+        await admin.save();
+      } catch (dbError) {
+        console.error("Failed to clear password reset OTP:", dbError);
+      }
 
       return res.status(500).json({
         message: "Unable to send password reset code. Please try again.",
+        error:
+          process.env.NODE_ENV === "development"
+            ? emailError?.message || String(emailError)
+            : undefined,
       });
     }
 
     return res.status(200).json(genericResponse);
   } catch (error) {
-    console.error("Forgot password error:", error);
+    console.error("FORGOT PASSWORD CONTROLLER ERROR:", error);
 
     return res.status(500).json({
       message: "Unable to process your request. Please try again.",
+      error: process.env.NODE_ENV === "development" ? error.message : undefined,
     });
   }
 };
