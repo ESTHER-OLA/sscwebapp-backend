@@ -501,57 +501,60 @@ export const forgotAdminPassword = async (req, res) => {
 
     console.log("ABOUT TO CALL RESEND");
 
+    const resetRecipient = process.env.PASSWORD_RESET_EMAIL;
+
+    if (!resetRecipient) {
+      throw new Error("PASSWORD_RESET_EMAIL is not configured");
+    }
+
     try {
       await sendEmail({
-        to: admin.email,
-        subject: "Sweet Savour Connect - Password Reset Code",
+        to: resetRecipient,
+        subject: `Sweet Savour Connect - Password Reset Code for ${admin.email}`,
         text: `
-Hello ${admin.name},
-
-We received a request to reset your Sweet Savour Connect admin account password.
-
-Your password reset code is:
-
-${otp}
-
-This code expires in 10 minutes.
-
-If you did not request this password reset, please ignore this email. Your password will remain unchanged.
-
-For your security, do not share this code with anyone.
-
-Sweet Savour Connect Team
+    Hello Sweet Savour Connect Admin,
+    
+    A password reset was requested for an admin account.
+    
+    Admin Name: ${admin.name}
+    Admin Account Email: ${admin.email}
+    
+    Password Reset OTP: ${otp}
+    
+    This code expires in 10 minutes.
+    
+    Please provide this code only to the authorized owner of the account.
+    
+    Sweet Savour Connect Team
         `,
         html: `
           <div style="font-family: Arial, sans-serif; max-width: 520px; margin: auto; padding: 24px; color: #30232D;">
-            <h2 style="color: #281326;">Password Reset Request</h2>
-
-            <p>Hello ${admin.name},</p>
-
-            <p>We received a request to reset your Sweet Savour Connect admin account password.</p>
-
+            <h2 style="color: #281326;">Admin Password Reset Request</h2>
+    
+            <p>A password reset was requested for an admin account.</p>
+    
+            <p><strong>Admin Name:</strong> ${admin.name}</p>
+            <p><strong>Admin Account Email:</strong> ${admin.email}</p>
+    
             <p>Your password reset code is:</p>
-
+    
             <div style="background: #F8EFE7; padding: 18px; text-align: center; border-radius: 8px; margin: 20px 0;">
               <h1 style="letter-spacing: 8px; color: #A66B45; margin: 0;">
                 ${otp}
               </h1>
             </div>
-
+    
             <p>This code expires in <strong>10 minutes</strong>.</p>
-
-            <p>If you did not request this reset, you can safely ignore this email. Your password will remain unchanged.</p>
-
-            <p style="color: #827780; font-size: 13px;">
-              For your security, never share this code with anyone.
-            </p>
-
+    
+            <p>Please provide this code only to the authorized owner of the account.</p>
+    
             <p>Sweet Savour Connect Team</p>
           </div>
         `,
       });
     } catch (emailError) {
-      // Clear the OTP if email delivery fails.
+      console.error("Password reset email failed:", emailError);
+
       admin.passwordResetOtpHash = null;
       admin.passwordResetOtpExpiresAt = null;
       admin.passwordResetOtpAttempts = 0;
@@ -565,10 +568,6 @@ Sweet Savour Connect Team
 
       return res.status(500).json({
         message: "Unable to send password reset code. Please try again.",
-        error:
-          process.env.NODE_ENV === "development"
-            ? emailError?.message || String(emailError)
-            : undefined,
       });
     }
 
